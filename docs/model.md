@@ -15,7 +15,17 @@ Each case has its own dimensions, fan layout and physical clearance limits. The 
 
 The compatibility panel uses published dimensions, sockets, radiator sizes and interfaces. It identifies combinations to check in the motherboard CPU support list, kit manufacturer fit guides or component manuals. FPS estimates are only shown with the Ryzen 7 5700X and DDR4 calibration.
 
+## Power budget and use profiles
+
+The power bar shows estimated DC component demand divided by the selected PSU's rated DC output. GPU board power comes from the card's specification. CPU design power uses the stock load ceiling in the model or a higher manual CPU setting. The CPU TDP is shown separately. Storage uses the published active or maximum value when available. Motherboard, RAM, fans and pumps may need estimates, which are labeled in the breakdown. Watts shown here are for PSU sizing.
+
+The recommended target is the larger of 125% of modeled demand, rounded up, and the GPU maker's documented system PSU recommendation. The 25% reserve is an implementation choice within Seasonic's 20–30% guidance. The calculator checks rated output and listed connectors separately. Real transients, connector availability and cable routing depend on the exact parts.
+
+Use profiles show planning targets for CPU core count, RAM, VRAM and storage. The examples for design use [Adobe Premiere requirements](https://helpx.adobe.com/premiere/desktop/get-started/technical-requirements/adobe-premiere-pro-technical-requirements.html). For local AI, check the model size, quantization, context length and [Ollama's GPU support](https://docs.ollama.com/gpu) or your engine's documentation.
+
 ## Sources
+
+- [Seasonic PSU sizing guide](https://seasonic.com/insights/how-to-choose-the-right-psu/), [be quiet! PSU calculator](https://www.bequiet.com/en/psucalculator/inet) and [Intel ATX 3.0 power excursions](https://edc.intel.com/content/www/us/en/design/ipla/software-development-platforms/client/platforms/alder-lake-desktop/atx-version-3-0-multi-rail-desktop-platform-power-supply-design-guide/2.0/2.01/psu-power-excursion/).
 
 - [XPG Valor Mesh specifications](https://webapi3.adata.com/storage/downloadfile/xpg_valor_mesh_datasheet.pdf) and [ID-Cooling FROZN A410 DK](https://idcooling.com/product/detail?id=445&name=FROZN+A410+DK). Other fan and cooler specs are linked in the catalog.
 - [TechSpot RTX 5050 testing](https://www.techspot.com/review/3011-nvidia-geforce-rtx-5050/), [PC Gamer RTX 5050 comparison](https://www.pcgamer.com/hardware/graphics-cards/nvidia-rtx-5050-review-palit-dual-edition/) and [Igor’sLAB RTX 5060 Ti testing](https://www.igorslab.de/en/nvidia-geforce-rtx-5060-ti-16-gb-in-test-economical-consumption-surprisingly-fast-but-not-with-8gb/12/).

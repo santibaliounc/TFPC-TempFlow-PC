@@ -31,7 +31,7 @@ export function setupGaming() {
     if(!supported){
       const row=table.insertRow(),cell=row.insertCell();
       cell.colSpan=6;
-      cell.textContent='La tabla estimada está calibrada para Ryzen 7 5700X con DDR4. Podés cargar tus FPS medidos para este armado.';
+      cell.textContent='Este armado queda fuera de los perfiles de FPS calibrados. Podés cargar tus FPS medidos.';
       return;
     }
     for(const game of games){
@@ -90,14 +90,15 @@ export function setupGaming() {
   b.addEventListener('input',save);
   return (current,baseline,settings)=>{
     const memoryType=memoryFor(settings).type;
-    const calibrated=current.cpuProfile.name==='Ryzen 7 5700X'&&memoryType==='DDR4';
+    const calibrated=current.cpuProfile.name==='Ryzen 7 5700X'&&memoryType==='DDR4'&&Boolean(getGpu(settings.gpuModel).fpsSlug);
     const referenceKey=calibrated?[]:[settings.cpuModel,memoryType];
     const next=[...referenceKey,settings.gpuModel,...Object.keys(defaultMemory).map(k=>settings[k])].join('/');
     if(next!==hardwareKey){
       supported=calibrated;hardwareKey=next;gpuId=settings.gpuModel;memory={...settings};
       const profile=getGpu(gpuId),{total,channel}=memoryProfile(memory);
       el('fps-hardware').textContent=`${profile.name} ${profile.vram} GB + ${current.cpuProfile.name} · ${total} GB ${memoryType} / ${channel.toLowerCase()} canal · Alta nativa`;
-      el('fps-gpu-source').href=`https://fpsforecast.com/gpu/${profile.fpsSlug}/`;
+      el('fps-gpu-source').hidden=!supported;
+      if(supported)el('fps-gpu-source').href=`https://fpsforecast.com/gpu/${profile.fpsSlug}/`;
       el('fps-cpu-source').hidden=!supported;
       renderTable();restore();
     }

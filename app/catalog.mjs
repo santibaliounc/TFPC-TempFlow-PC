@@ -8,6 +8,8 @@ function fan(brand,name,size,thickness,minRpm,rpm,cfm,pressure,source,reverse=fa
 }
 
 export const catalog = Object.freeze({
+  aspect120:fan('Fractal Design','Aspect 120',120,25,null,1200,32,.89,'https://www.fractal-design.com/products/fans/aspect/aspect-12/black/'),
+  montech120:fan('Montech','120 mm incluido (perfil estimado)',120,25,null,1200,40,.8,'https://www.montechpc.com/air-100-lite'),
   corsairStock:fan('Corsair','AirGuide 120 (incluido)',120,25,null,1200,43,1,'https://www.corsair.com/us/en/p/pc-cases/cc-9011200-ww/4000d-airflow-tempered-glass-mid-tower-atx-case-black-cc-9011200-ww'),
   vento:fan('XPG','VENTO 120',120,25,null,1200,45.3,.68,'https://www.xpg.com/us/xpg/671?tab=spec'),
   ventoArgb:fan('XPG','VENTO 120 ARGB PWM',120,25,300,1850,50,1.5,'https://www.xpg.com/es/xpg/pc-component-vento-120-argb-pwm?tab=spec'),
@@ -33,6 +35,7 @@ export const catalog = Object.freeze({
 });
 
 const bundledFans = Object.freeze({
+  ak400Stock:fan('DeepCool','AK400 incluido',120,25,500,1850,66.47,2.04,'https://global.deepcool.com/products/Cooling/cpuaircoolers/AK400-Performance-CPU-Cooler-1851-1700-AM5/2024/15222.shtml'),
   reduxStock:fan('Noctua','NF-P12 redux-1700 PWM',120,25,450,1700,70.75,2.83,'https://www.noctua.at/en/products/nf-p12-redux-1700-pwm/specifications'),
   se224Stock:fan('ID-Cooling','Original SE-224-XTS',120,25,600,1500,70,2.15,'https://www.idcooling.com/product/detail?id=319'),
   a720Stock:fan('ID-Cooling','Original FROZN A720',140,25,500,1800,98.6,2.26,'https://idcooling.com/product/detail?id=441&name=FROZN+A720+BLACK')
@@ -40,6 +43,7 @@ const bundledFans = Object.freeze({
 
 export const defaultCooler='a410dk';
 export const cpuCoolers=Object.freeze({
+  ak400:{brand:'DeepCool',sockets:['AM4','AM5','LGA1700','LGA1851'],name:'AK400',width:127,depth:97,height:155,towers:1,pipes:4,fans:1,fan:'ak400Stock',fanWatts:1.56,source:'https://global.deepcool.com/products/Cooling/cpuaircoolers/AK400-Performance-CPU-Cooler-1851-1700-AM5/2024/15222.shtml'},
   noctuaRedux:{brand:'Noctua',sockets:['AM4','AM5','LGA1700','LGA1851'],name:'NH-U12S redux',width:125,depth:71,height:158,towers:1,pipes:4,fans:1,fan:'reduxStock',source:'https://cdn.noctua.at/media/noctua_nh_u12s_redux_infosheet_en_web.pdf'},
   a410dk:{brand:'ID-Cooling',sockets:['AM4','AM5','LGA1700'],name:'FROZN A410 DK',width:120,depth:98,height:152,towers:1,pipes:4,fans:2,fan:'af125',source:'https://idcooling.com/product/detail?id=445&name=FROZN+A410+DK'},
   a410:{brand:'ID-Cooling',sockets:['AM4','AM5','LGA1700'],name:'FROZN A410 BLACK',width:120,depth:73,height:152,towers:1,pipes:4,fans:1,fan:'af125',source:'https://www.idcooling.com/product/detail?id=411'},

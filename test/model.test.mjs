@@ -75,3 +75,37 @@ test('the selected case and drive change the physical and thermal model', async 
   assert.equal(withDrive.layout.driveShape.length,80);
   assert.ok(withDrive.air > before.air);
 });
+
+test('AM4 and AM5 filter only the platform-specific component catalogs', async () => {
+  const { componentCatalogs,modelsOnPlatform } = await import('../app/hardware.mjs');
+  const am4 = modelsOnPlatform('cpuModel', componentCatalogs.cpuModel, 'AM4');
+  const am5 = modelsOnPlatform('boardModel', componentCatalogs.boardModel, 'AM5');
+  assert.ok(am4.r5700x3d && !am4.r7700 && !am4.i12400f);
+  assert.ok(am5.proB850 && !am5.tufB550);
+  const ddr5 = modelsOnPlatform('ramModel', componentCatalogs.ramModel, 'AM5');
+  assert.ok(ddr5.fury5kit64 && !ddr5.lpx);
+  assert.equal(modelsOnPlatform('caseModel', componentCatalogs.caseModel, 'AM4'), componentCatalogs.caseModel);
+});
+
+test('the power bar honors the margin, manufacturer rating and overload separately', async () => {
+  const { powerBudget } = await import('../app/hardware.mjs');
+  const s = {...fresh(), gpuModel:'rx9070xt', psuModel:'pure550', driveModel:'kc3000'};
+  const simulated = solve(s);
+  const initial = powerBudget(s,simulated.caseFans);
+  assert.equal(initial.target,750);
+  assert.equal(initial.reserveWatts,Math.ceil(initial.load*1.25));
+  assert.equal(initial.rows.find(item=>item.label==='Almacenamiento').watts,6.3);
+  assert.equal(initial.status,'notice');
+  assert.equal(powerBudget({...s,psuModel:'focus850'},simulated.caseFans).status,'ok');
+  assert.equal(powerBudget({...s,cpu:250,gpu:450},simulated.caseFans).status,'bad');
+});
+
+test('suitability uses the workflow and the selected storage, RAM and GPU', async () => {
+  const { suitability } = await import('../app/hardware.mjs');
+  const s = {...fresh(),driveModel:'kc3000',gpuModel:'rtx5050',buildUse:'daily'};
+  assert.ok(suitability(s).meets);
+  s.buildUse='localAi';
+  assert.equal(suitability(s).meets,false);
+  s.gpuModel='rtx5060ti16';
+  assert.ok(suitability(s).meets);
+});

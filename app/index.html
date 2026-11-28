@@ -6,7 +6,7 @@
   <a class="site-brand" href="#home" aria-label="TempFlow PC, Home"><span class="brand-icon"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="29" cy="32" r="20" stroke="currentColor" stroke-opacity=".34" stroke-width="2"/><path d="M15 30h23c8 0 8-12 1-12-3 0-5 2-5 5M13 36h29c8 0 8 12 1 12-3 0-5-2-5-5M19 42h11" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M47 26h9m-4.5-4.5v9" stroke="#c8aaff" stroke-width="2" stroke-linecap="round"/></svg></span><span>TempFlow <b>PC</b></span></a>
   <nav class="site-nav" aria-label="Navegación principal">
     <a href="#home" data-nav="home" aria-current="page">Home</a>
-    <a href="#components" data-nav="components">Components</a>
+    <a href="#setup" data-nav="components">Components</a>
     <a href="#airflow" data-nav="airflow">AirFlow &amp; Temps</a>
     <a href="#info" data-nav="info">Info</a>
   </nav>
@@ -19,7 +19,7 @@
       <h1>TFPC <span>TempFlow PC</span></h1>
       <p class="welcome-lead">Visualizá cómo circula el aire dentro de tu PC.</p>
       <p>Elegí tu hardware, configurá los ventiladores y compará el flujo de aire y las temperaturas estimadas en 2D y 3D.</p>
-      <div class="welcome-actions"><a class="primary-action" href="#components">Configurar mi PC <span aria-hidden="true">→</span></a><a class="secondary-action" href="#airflow">Abrir simulador</a></div>
+      <div class="welcome-actions"><a class="primary-action" href="#setup">Comenzar a armar mi PC <span aria-hidden="true">→</span></a><a class="secondary-action" href="#airflow">Abrir simulador</a></div>
       <p class="thanks">Gracias por usar TempFlow PC.</p>
     </div>
     <div class="welcome-figure" aria-hidden="true">
@@ -47,8 +47,41 @@
     </div>
   </div>
 </section>
+<section id="setup" class="page" hidden>
+  <div class="setup-panel panel">
+    <div class="page-intro"><h1>Empezá tu armado</h1><p>Elegí la plataforma y el uso principal de la PC.</p></div>
+    <form id="build-setup">
+      <fieldset><legend>Plataforma</legend><div class="setup-choices platforms">
+        <label><input type="radio" name="platform" value="AM4" required><span><strong>AM4</strong><small>Motherboards AM4 y memoria DDR4</small></span></label>
+        <label><input type="radio" name="platform" value="AM5" required><span><strong>AM5</strong><small>Motherboards AM5 y memoria DDR5</small></span></label>
+      </div></fieldset>
+      <fieldset><legend>Uso principal</legend><div class="setup-choices uses">
+        <label><input type="radio" name="purpose" value="games" required><span><strong>Juegos</strong><small>Rendimiento según el título y la resolución</small></span></label>
+        <label><input type="radio" name="purpose" value="daily" required><span><strong>Vida diaria</strong><small>Navegación, oficina y multimedia</small></span></label>
+        <label><input type="radio" name="purpose" value="design" required><span><strong>Diseño</strong><small>Edición, diseño y creación de contenido</small></span></label>
+        <label><input type="radio" name="purpose" value="localAi" required><span><strong>IA local</strong><small>Modelos que se ejecutan en tu PC</small></span></label>
+      </div></fieldset>
+      <button class="primary-action" type="submit">Continuar a componentes <span aria-hidden="true">→</span></button>
+    </form>
+  </div>
+</section>
 <section id="components" class="page" hidden>
-  <div class="page-intro"><h1>Components</h1><p>Elegí la marca y el modelo de cada pieza. Los datos del armado se usan en AirFlow &amp; Temps.</p></div>
+  <div class="page-intro build-heading"><div><h1>Components</h1><p id="build-profile"></p></div><a class="secondary-action" href="#setup">Cambiar plataforma o uso</a></div>
+  <section class="power-panel panel" aria-labelledby="power-title">
+    <div class="power-heading"><div><h2 id="power-title">Potencia del armado</h2><p id="power-status" role="status"></p></div><strong id="power-total"></strong></div>
+    <meter id="power-meter" min="0" max="1" value="0" aria-label="Proporción de la potencia nominal de la fuente utilizada"></meter>
+    <div class="power-numbers"><span id="power-spare"></span><span id="power-target"></span></div>
+    <details><summary>Ver consumo por componente y criterio de cálculo</summary>
+      <ul id="power-parts"></ul>
+      <p>La barra compara la carga de dimensionamiento en corriente continua con los watts nominales de la fuente. TFPC suma 25 % al consumo estimado y usa el valor mayor entre ese cálculo y la potencia de sistema recomendada para la GPU. Los picos transitorios y el cableado también dependen del modelo de fuente.</p>
+      <p><a href="https://seasonic.com/insights/how-to-choose-the-right-psu/" target="_blank" rel="noopener">Guía de Seasonic</a> · <a href="https://www.bequiet.com/en/psucalculator/inet" target="_blank" rel="noopener">Calculadora de be quiet!</a> · <a href="https://edc.intel.com/content/www/us/en/design/ipla/software-development-platforms/client/platforms/alder-lake-desktop/atx-version-3-0-multi-rail-desktop-platform-power-supply-design-guide/2.0/2.01/psu-power-excursion/" target="_blank" rel="noopener">Picos de carga ATX</a></p>
+    </details>
+  </section>
+  <section class="suitability panel" aria-labelledby="suitability-title" id="use-fit" hidden>
+    <h2 id="suitability-title">Adecuación al uso</h2>
+    <p id="use-summary"></p><ul id="use-targets" class="use-targets"></ul>
+    <p id="use-note"></p><a id="use-source" target="_blank" rel="noopener" hidden>Referencia del uso elegido</a>
+  </section>
   <div id="parts" class="component-grid"><section class="part"><h2>Gabinete</h2><label class="field">Marca de gabinete<select id="case-brand"></select></label><label class="field">Modelo de gabinete<select id="case-model"></select></label><p class="small-note" id="case-spec"></p><a class="part-source" id="case-source" target="_blank" rel="noopener" hidden>Ficha técnica</a></section><section class="part"><h2>Motherboard</h2><label class="field">Marca de motherboard<select id="board-brand"></select></label><label class="field">Modelo de motherboard<select id="board-model"></select></label><p class="small-note" id="board-spec"></p><a class="part-source" id="board-source" target="_blank" rel="noopener" hidden>Ficha técnica</a></section><section class="part"><h2>Procesador</h2><label class="field">Marca de procesador<select id="cpu-brand"></select></label><label class="field">Modelo de procesador<select id="cpu-model"></select></label><p class="small-note" id="cpu-spec"></p><a class="part-source" id="cpu-source" target="_blank" rel="noopener" hidden>Ficha técnica</a></section><section class="part"><h2>Cooler de procesador</h2><label class="field">Marca de cooler<select id="cooler-brand"></select></label><label class="field">Modelo de cooler<select id="cooler-model"></select></label><p class="small-note" id="cooler-spec"></p><a class="part-source" id="cooler-source" target="_blank" rel="noopener" hidden>Ficha técnica</a></section><div class="part"><h2>Placa de video</h2><label class="field">Marca de GPU<select id="gpu-brand"></select></label><label class="field">Modelo de GPU<select id="gpu-model"></select></label><span id="gpu-spec"></span><a class="part-source" id="gpu-source" target="_blank" rel="noopener" hidden>Ficha técnica</a><div class="two"><label class="field">Velocidad GPU (%)<input type="number" min="0" max="100" step="1" id="gpu-speed"></label></div><label class="field">Tipo de refrigeración GPU<select id="gpu-type"><option value="axial">Axial · aspira por abajo</option><option value="blower">Turbina · descarga atrás</option></select></label><details class="gpu-calibration"><summary>Calibración térmica y fuentes</summary><p id="gpu-thermal-help" class="small-note"></p>
 <label class="field"><span id="hotspot-label">Diferencia hotspot vs. GPU (°C)</span><input type="number" min="0" max="60" step="1" id="hotspot-delta" placeholder="Sin dato medido"></label>
 <label class="field">Corrección de temperatura general a potencia de referencia (°C)<input type="number" min="-25" max="25" step="1" id="gpu-core-offset"></label>

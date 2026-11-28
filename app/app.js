@@ -7,7 +7,7 @@ import { traceFlow } from './flow.mjs';
 import {setupGaming} from './gaming-ui.mjs';
 import {memoryProfile} from './performance.mjs';
 import {gpuProfiles,getGpu} from './gpu-profiles.mjs';
-import {caseFor,cpuFor,memoryFor,supplyFor,coolerOptions,liquidCoolers,componentCatalogs,compatibility} from './hardware.mjs';
+import {caseFor,cpuFor,memoryFor,supplyFor,coolerOptions,liquidCoolers,componentCatalogs,compatibility,platformDefaults,modelsOnPlatform,buildUses,suitability,powerBudget} from './hardware.mjs';
 
 const el=id=>document.getElementById(id);
 const storage='tfpc-settings-v1';
@@ -22,6 +22,10 @@ function readState() {
   try {
     const raw=JSON.parse(localStorage.getItem(storage));
     if(!raw||typeof raw!=='object') return state;
+    if(Object.hasOwn(platformDefaults,raw.buildPlatform)&&Object.hasOwn(buildUses,raw.buildUse)){
+      state.buildPlatform=raw.buildPlatform;
+      state.buildUse=raw.buildUse;
+    }
     for(const [key,models] of Object.entries(componentCatalogs)){
       if(Object.hasOwn(models,raw[key]))state[key]=raw[key];
     }
@@ -264,14 +268,18 @@ const selectedCooler=()=>s.coolingType==='aio'?s.aioModel:s.cpuCooler;
 const pickerSpecs={
   case:['caseModel',componentCatalogs.caseModel,model=>`${model.height} × ${model.width} × ${model.depth} mm (alto × ancho × profundidad) · GPU hasta ${model.gpuLength} mm`],
   board:['boardModel',componentCatalogs.boardModel,model=>`${model.form} · ${model.socket} · ${model.slots} ranuras ${model.memory} · ${model.nvme} M.2 NVMe / ${model.sata} SATA`],
-  cpu:['cpuModel',componentCatalogs.cpuModel,model=>`${model.socket} · límite de referencia ${model.limit} °C`],
+  cpu:['cpuModel',componentCatalogs.cpuModel,model=>`${model.socket} · ${model.cores} núcleos · TDP de ficha ${model.tdp} W · límite de referencia ${model.limit} °C`],
   cooler:[null,coolerOptions,model=>model.coolingType==='aio'?`Refrigeración líquida · radiador ${model.size?`${model.size} mm`:'configurable'} · ${model.thickness} mm de grosor`:
     `${model.width} × ${model.depth} × ${model.height} mm · ${model.towers===2?'Doble torre':'Una torre'} · ${model.fans} ventilador(es) incluidos`],
   gpu:['gpuModel',gpuModels,model=>`${model.power} W · ${model.depth} × ${model.width} × ${model.height} mm`],
   ram:['ramModel',componentCatalogs.ramModel,model=>`${model.type}${model.height?` · altura ${model.height} mm`:''}`],
   drive:['driveModel',componentCatalogs.driveModel,model=>model.kind==='none'?'Sin unidad seleccionada':`${model.kind} · ${model.length} × ${model.width} × ${model.height} mm`],
-  psu:['psuModel',componentCatalogs.psuModel,model=>`${model.form} · ${model.watts} W · ${model.depth} mm`]
+  psu:['psuModel',componentCatalogs.psuModel,model=>`${model.atx??model.form} · ${model.watts} W nominales · ${model.depth} mm`]
 };
+
+function applyMemoryKit(model){
+  for(const field of ['ramModules','ramSize','ramSpeed','ramCL'])s[field]=model[field];
+}
 
 function chooseModel(kind,id){
   const [key,models]=pickerSpecs[kind];
@@ -287,9 +295,7 @@ function chooseModel(kind,id){
   if(kind==='case'&&s.preset!=='custom')s.fans=makeFans(s.preset,s);
   if(kind==='cpu'&&s.workload!=='custom')s.cpu=workloadFor(s.workload,s.gpuModel,id).cpu;
   if(kind==='psu')s.psuDepth=model.depth;
-  if(kind==='ram'){
-    for(const field of ['ramModules','ramSize','ramSpeed','ramCL'])s[field]=model[field];
-  }
+  if(kind==='ram')applyMemoryKit(model);
   if(kind==='cooler'){
     if(model.coolingType==='aio'){
       s.coolingType='aio';
@@ -311,14 +317,19 @@ function chooseModel(kind,id){
 const syncPickers=[];
 for(const [kind,[key,models,describe]] of Object.entries(pickerSpecs)){
   const brands=el(kind+'-brand'), choices=el(kind+'-model');
-  for(const brand of new Set(Object.values(models).map(model=>model.brand)))brands.append(new Option(brand,brand));
-  brands.addEventListener('change',()=>chooseModel(kind,Object.keys(models).find(id=>models[id].brand===brands.value)));
+  const shown=()=>modelsOnPlatform(key,models,s.buildPlatform);
+  brands.addEventListener('change',()=>{
+    const match=Object.entries(shown()).find(([,model])=>model.brand===brands.value);
+    if(match)chooseModel(kind,match[0]);
+  });
   choices.addEventListener('change',()=>chooseModel(kind,choices.value));
   syncPickers.push(()=>{
     const id=key?s[key]:selectedCooler();
     const model=models[id];
+    const available=Object.entries(shown());
+    brands.replaceChildren(...[...new Set(available.map(([,item])=>item.brand))].map(brand=>new Option(brand,brand)));
     brands.value=model.brand;
-    choices.replaceChildren(...Object.entries(models).filter(([,item])=>item.brand===model.brand).map(([k,item])=>new Option(item.name,k)));
+    choices.replaceChildren(...available.filter(([,item])=>item.brand===model.brand).map(([k,item])=>new Option(item.name,k)));
     choices.value=id;
     el(kind+'-spec').textContent=describe(model);
     const source=el(kind+'-source');
@@ -439,17 +450,43 @@ function syncViewVisibility(){
 }
 function openPage(){
   const target=location.hash.slice(1);
-  const next=target==='fps-title'?'airflow':pages.some(page=>page.id===target)?target:'home';
+  const requested=target==='fps-title'?'airflow':pages.some(page=>page.id===target)?target:'home';
+  const next=requested==='components'&&!s.buildPlatform?'setup':requested;
   pages.forEach(page=>page.hidden=page.id!==next);
   for(const link of navigation){
-    if(link.dataset.nav===next)link.setAttribute('aria-current','page');
+    if(link.dataset.nav===(next==='setup'?'components':next))link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
   if(target==='fps-title')el(target).scrollIntoView();
   else if(next!==currentPage)window.scrollTo(0,0);
+  if(next==='setup'){
+    setup.elements.platform.value=s.buildPlatform??'';
+    setup.elements.purpose.value=s.buildUse??'';
+  }
   currentPage=next;
   syncViewVisibility();
 }
+const setup=el('build-setup');
+setup.addEventListener('submit',event=>{
+  event.preventDefault();
+  const data=new FormData(setup);
+  const platform=data.get('platform');
+  const use=data.get('purpose');
+  if(!Object.hasOwn(platformDefaults,platform)||!Object.hasOwn(buildUses,use))return;
+  s.buildPlatform=platform;
+  s.buildUse=use;
+  for(const [field,fallback] of Object.entries(platformDefaults[platform])){
+    const allowed=modelsOnPlatform(field,componentCatalogs[field],platform);
+    if(Object.hasOwn(allowed,s[field]))continue;
+    s[field]=fallback;
+    if(field==='ramModel')applyMemoryKit(allowed[fallback]);
+    if(field==='cpuModel'&&s.workload!=='custom')s.cpu=workloadFor(s.workload,s.gpuModel,fallback).cpu;
+  }
+  syncParts();
+  queue();
+  location.hash='components';
+  openPage();
+});
 window.addEventListener('hashchange',openPage);
 
 const layers=[...document.querySelectorAll('[data-layer]')];
@@ -513,7 +550,7 @@ function delta(value,baseline){
 const updateGaming=setupGaming();
 
 function renderCompatibility(result){
-  const checks=compatibility(s,result.radiator);
+  const checks=compatibility(s,result.radiator,result.caseFans);
   const errors=checks.filter(check=>check.status==='error').length;
   const warnings=checks.filter(check=>check.status==='notice').length;
   el('compatibility-summary').textContent=errors?`${errors} incompatibilidad(es)`:warnings?'Las comprobaciones básicas coinciden. Hay detalles de montaje para revisar.':'Las comprobaciones básicas coinciden.';
@@ -529,12 +566,56 @@ function renderCompatibility(result){
     li.append(title,detail);
     return li;
   }));
+  return errors===0;
+}
+
+function renderBuildOverview(result,compatible){
+  const fit=suitability(s);
+  el('build-profile').textContent=fit?`${s.buildPlatform} · ${fit.label}`:'Elegí la plataforma y el uso del equipo.';
+  el('use-fit').hidden=!fit;
+  if(fit){
+    el('use-summary').textContent=!compatible?'Hay incompatibilidades que resolver en el armado.':fit.meets?'Cumple los objetivos orientativos de este perfil.':'Hay objetivos de este perfil que todavía no se cumplen.';
+    el('use-note').textContent=fit.note;
+    const source=el('use-source');
+    source.hidden=!fit.source;
+    if(fit.source)source.href=fit.source;
+    el('use-targets').replaceChildren(...fit.targets.map(({label,actual,target,unit})=>{
+      const row=document.createElement('li');
+      row.dataset.state=actual>=target?'ok':'notice';
+      row.textContent=`${actual>=target?'✓':'!'} ${label} · ${actual} ${unit} / objetivo ${target} ${unit}`;
+      return row;
+    }));
+  }
+  const budget=powerBudget(s,result.caseFans);
+  const {capacity,load,spare,target,vendor,reserveWatts,status}=budget;
+  el('power-total').textContent=`${number(load,0)} / ${capacity} W`;
+  const meter=el('power-meter');
+  meter.value=Math.min(1,budget.usage);
+  meter.setAttribute('aria-valuetext',`${number(load,0)} W de ${capacity} W`);
+  meter.closest('.power-panel').dataset.state=status;
+  el('power-status').textContent=status==='bad'?'Supera la capacidad nominal de la fuente.':
+    status==='notice'?'La fuente queda por debajo de la recomendación del armado.':'La capacidad nominal cubre la recomendación del armado.';
+  el('power-spare').textContent=spare>=0?`${number(spare,0)} W disponibles · ${number(100*budget.usage,0)} % utilizado`:
+    `${number(-spare,0)} W por encima de la capacidad · ${number(100*budget.usage,0)} % utilizado`;
+  el('power-target').textContent=`Objetivo: ${target} W · cálculo +25 %: ${reserveWatts} W · recomendación GPU: ${vendor} W`;
+  el('power-parts').replaceChildren(...budget.rows.map(({label,watts,basis})=>{
+    const row=document.createElement('li');
+    const title=document.createElement('span');
+    const power=document.createElement('strong');
+    const detail=document.createElement('small');
+    title.textContent=label;
+    power.textContent=`${number(watts,1)} W`;
+    detail.textContent=basis;
+    row.append(title,power,detail);
+    return row;
+  }));
 }
 
 function update(){
   scheduled=0;
   result=solve(s);
-  renderCompatibility(result);
+  const compatible=renderCompatibility(result);
+  renderBuildOverview(result,compatible);
   el('cpu-metric-title').textContent=partName(result.cpuProfile)+' · paquete';
   const key=JSON.stringify([s.caseModel,s.boardModel,s.cpuModel,s.ramModel,s.ramModules,s.driveModel,s.psuModel,s.workload,s.ambient,s.cpu,s.gpu,s.other,s.cpuSpeed,s.gpuSpeed,s.cpuDir,s.gpuType,s.psuOrient,s.psuSpeed,s.psuDepth,s.hddCage,s.hotspotDelta,s.gpuModel,s.gpuCoreOffset]);
   if(baseKey!==key){
