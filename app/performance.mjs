@@ -54,7 +54,8 @@ export function thermalImpact(result) {
   const {gpuProfile,hotspot,gpuRange}=result;
   const reading=gpuProfile.limitSensor==='hotspot'?hotspot.expected:result.gpu;
   const upper=gpuProfile.limitSensor==='hotspot'?hotspot.high:gpuRange.high;
-  if(result.cpu>=cpuThermalLimit||reading>=gpuProfile.limit) return 'limit';
-  if(result.cpu>=cpuThermalLimit-3||upper>=gpuProfile.limit) return 'near';
+  const limit=result.cpuProfile?.limit??cpuThermalLimit;
+  if(result.cpu>=limit||reading>=gpuProfile.limit) return 'limit';
+  if(result.cpu>=limit-3||upper>=gpuProfile.limit) return 'near';
   return 'clear';
 }

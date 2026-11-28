@@ -1,10 +1,10 @@
 export const defaultGpu='rx6700xt';
-const zotac={depth:220.5,width:120.25,height:41.6,example:'ZOTAC Twin Edge · referencia visual'};
+const zotac={brand:'ZOTAC',pcie8:1,depth:220.5,width:120.25,height:41.6,example:'ZOTAC Twin Edge · referencia visual'};
 const tiReview=['Prueba de laboratorio · ≈63 °C en juegos','https://www.igorslab.de/en/nvidia-geforce-rtx-5060-ti-16-gb-in-test-economical-consumption-surprisingly-fast-but-not-with-8gb/12/'];
 const tiForum=['Reddit · PNY: 80 °C, caso individual con duda sobre el sensor hotspot','https://www.reddit.com/r/techsupport/comments/1wdahv2/pny_rtx_5060_ti_hitting_2880_mhz_1075v_80c_core/'];
 export const gpuProfiles={
   rx6700xt:{
-    name:'RX 6700 XT',vram:12,power:230,gameWatts:210,depth:247,width:131,height:51,example:'MSI MECH 2X · referencia visual',
+    brand:'MSI',pcie8:2,source:'https://www.msi.com/Graphics-Card/Radeon-RX-6700-XT-MECH-2X-12G-OC/Specification',name:'RX 6700 XT',vram:12,power:230,gameWatts:210,depth:247,width:131,height:51,example:'MSI MECH 2X · referencia visual',
     generalAtRated:73,spread:8,hotspotDelta:21,hotspotSpread:6,limit:110,limitSensor:'hotspot',fpsSlug:'rx-6700-xt',
     evidence:[
       ['ComputerBase · MSI Gaming X 73 °C general / 98 °C hotspot','https://www.computerbase.de/artikel/grafikkarten/asus-msi-powercolor-sapphire-xfx-radeon-rx-6700-xt-test.75958/seite-2'],
@@ -12,14 +12,14 @@ export const gpuProfiles={
     ]
   },
   rtx5050:{
-    ...zotac,name:'RTX 5050',vram:8,power:130,gameWatts:118,generalAtRated:69,spread:7,limit:87,limitSensor:'general',fpsSlug:'rtx-5050',
+    ...zotac,source:'https://www.zotac.com/download/mediadrivers/External/GraphicsCard/5050/Brochure/ZT-B50500E-10M-brochure.pdf',name:'RTX 5050',vram:8,power:130,gameWatts:118,generalAtRated:69,spread:7,limit:87,limitSensor:'general',fpsSlug:'rtx-5050',
     evidence:[
       ['TechSpot · MSI Shadow: pico de 73 °C, un loop de F1 25 de una hora','https://www.techspot.com/review/3011-nvidia-geforce-rtx-5050/'],
       ['PC Gamer · Palit Dual: 67 °C promedio','https://www.pcgamer.com/hardware/graphics-cards/nvidia-rtx-5050-review-palit-dual-edition/']
     ]
   },
   rtx5060:{
-    ...zotac,name:'RTX 5060',vram:8,power:145,gameWatts:132,generalAtRated:67,spread:9,limit:89,limitSensor:'general',fpsSlug:'rtx-5060',
+    ...zotac,source:'https://www.zotacstore.com/us/graphics-cards/geforce-rtx-5060-twin-edge',name:'RTX 5060',vram:8,power:145,gameWatts:132,generalAtRated:67,spread:9,limit:89,limitSensor:'general',fpsSlug:'rtx-5060',
     evidence:[
       ['PC Gamer · RTX 5060: 62 °C promedio en la comparativa','https://www.pcgamer.com/hardware/graphics-cards/nvidia-rtx-5050-review-palit-dual-edition/'],
       ['Reddit · ZOTAC Twin Edge OC: 75–80 °C bajo carga, reporte individual','https://www.reddit.com/r/buildapc/comments/1peuccn/zotac_rtx_5060_temps/'],
@@ -34,7 +34,7 @@ export const gpuProfiles={
     ...zotac,name:'RTX 5060 Ti',vram:16,power:180,gameWatts:162,generalAtRated:65,spread:9,limit:87,limitSensor:'general',fpsSlug:'rtx-5060-ti-16gb',evidence:[tiReview,tiForum]
   },
   rx9060xt:{
-    name:'RX 9060 XT',vram:16,power:160,gameWatts:150,depth:240,width:111.25,height:46.08,example:'Sapphire PULSE · referencia visual',
+    brand:'Sapphire',pcie8:1,source:'https://www.sapphiretech.com/en/consumer/pulse-radeon-rx-9060-xt-16g-gddr6',name:'RX 9060 XT',vram:16,power:160,gameWatts:150,depth:240,width:111.25,height:46.08,example:'Sapphire PULSE · referencia visual',
     generalAtRated:62,spread:8,hotspotDelta:21,hotspotSpread:8,limit:110,limitSensor:'hotspot',fpsSlug:'rx-9060-xt-16gb',
     evidence:[
       ['HWCooling · Sapphire PULSE: 61 °C promedio / hotspot máximo de 81 °C en F1 24','https://www.hwcooling.net/en/test-of-the-sapphire-pulse-amd-radeon-rx-9060-xt-16-gb-affordable-and-capable/15/'],

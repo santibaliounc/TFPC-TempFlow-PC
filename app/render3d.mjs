@@ -1,12 +1,12 @@
-import {chassis} from './catalog.mjs';
+import {memoryFor} from './hardware.mjs';
 import {clamp,sample} from './model.mjs';
 import {color,mountPoint,tracePosition} from './flow.mjs';
-import {cage,floorHeight,psu,shroudHeight,psuPath} from './interior.mjs';
+import {psu,psuPath} from './interior.mjs';
 
-const {depth:D,height:H,width:Z}=chassis;
 
 export function create3D(canvas){
   const c=canvas.getContext('2d');
+  let D=371,H=460,Z=210;
   let yaw=.57,pitch=.39,zoom=1,drag=null;
   let realistic=false,panels=true,showAir=true;
   let visible=false,paused=false,layer='both',s,r,span=20,paths=[],raf=0,clock=0;
@@ -129,28 +129,30 @@ export function create3D(canvas){
     const shell=vertices(0,0,0,D,H,Z);
     const faces=[];
     const {layout,cpuSetup}=r;
+    const {floor:floorHeight,shroud:shroudHeight,cageShape:cage,driveShape:drive,board}=layout;
     solid(faces,0,0,0,D,H,3,['#11202f','#122431','#1a2d3c'],'shell');
     solid(faces,0,floorHeight,0,D,4,Z,['#172636','#25364a','#293d4e'],'floor');
-    for(const x of [20,D-54])for(const z of [17,Z-50])solid(faces,x,451,z,34,9,33,['#222d3b','#1a2836'],'shell');
-    solid(faces,18,68,10,244,244,5,['#15303a','#234752','#294d56'],'board');
+    for(const x of [20,D-54])for(const z of [17,Z-50])solid(faces,x,H-9,z,34,9,33,['#222d3b','#1a2836'],'shell');
+    solid(faces,18,52,10,board.width,board.height,5,['#15303a','#234752','#294d56'],'board');
     solid(faces,0,layout.top,29,layout.depth,psu.height,psu.width,['#202d3b','#303c4b','#263749'],'psu');
+    if(drive)solid(faces,drive.x,drive.y,drive.z,drive.depth,drive.kind==='NVMe M.2'?drive.width:drive.thickness,drive.kind==='NVMe M.2'?drive.thickness:drive.width,['#24463d','#2e5a4d','#406351'],'board');
     if(layout.cage) solid(faces,cage.x,floorHeight-cage.height,54,cage.depth,cage.height,cage.width,['#25384d','#3a5064','#2d4057'],'rim');
     const gpu=r.gpuShape;
     const {x:xGpu,y:yGpu}=gpu;
     solid(faces,xGpu,yGpu,17,gpu.depth,gpu.height,gpu.width,['#3a2937','#4d3540','#5b4b54'],'gpu');
     if(!realistic)solid(faces,xGpu,yGpu,17,gpu.depth,5,gpu.width,['#714c53','#69464f']);
-    for(let i=0;i<s.ramModules;i++) solid(faces,175+8*i,81,15,5,137,34,['#2e3457','#4a496e','#3e4368'],'ram');
+    for(let i=0;i<s.ramModules;i++) solid(faces,175+8*i,81,15,5,137,memoryFor(s).height||34,['#2e3457','#4a496e','#3e4368'],'ram');
     const center=cpuSetup.center*D,yCPU=.35*H;
     let cpuRotors=[];
     if(r.radiator){
-      const {edge,length,size}=r.radiator;
+      const {edge,physicalLength:length,size,thickness}=r.radiator;
       const positions=r.caseFans.filter(mount=>mount.onRadiator);
       const at=(positions[0].at+positions.at(-1).at)/2;
       const palette=['#2a2336','#3b2e4d','#514266'];
       const horizontal=edge==='top';
       const x=horizontal?at*D-length/2:edge==='front'?D-39:15;
       const y=horizontal?19:at*H-length/2;
-      solid(faces,x,y,(Z-size)/2,horizontal?length:22,horizontal?22:length,size,palette,'cooler');
+      solid(faces,x,y,(Z-size)/2,horizontal?length:thickness,horizontal?thickness:length,size,palette,'cooler');
       solid(faces,center-23,yCPU-23,23,46,46,29,palette,'motor');
     } else {
       const [main,second]=cpuSetup.fans;
@@ -173,7 +175,7 @@ export function create3D(canvas){
       if(s.cpuSecond)cpuRotors.push([xSecond,second]);
     }
     if(realistic){
-      for(const x of [2,D-9])for(const z of [3,Z-10])solid(faces,x,8,z,7,434,7,[],'rim');
+      for(const x of [2,D-9])for(const z of [3,Z-10])solid(faces,x,8,z,7,H-26,7,[],'rim');
       for(const y of [5,floorHeight-7])for(const z of [3,Z-10])solid(faces,7,y,z,D-14,7,7,[],'rim');
       solid(faces,0,shroudHeight+1,8,D-14,3,Z-15,[],'floor');
       if(panels){
@@ -283,7 +285,7 @@ export function create3D(canvas){
     }
     if(!realistic)label('FRENTE',[D,32,130],'#a8c5d8');
     c.font='600 13px system-ui';c.textAlign='left';c.fillStyle='#a7bbcf';
-    c.fillText('460 × 210 × 371 mm',23,h-25);
+    c.fillText(`${H} × ${Z} × ${D} mm`,23,h-25);
   }
   const animating=()=>visible&&!paused&&!document.hidden&&layer!=='heat';
   function tick(now){
@@ -326,7 +328,9 @@ export function create3D(canvas){
     style(value){realistic=value==='real';if(!realistic)showAir=true;update();},
     panels(value){panels=value;update();},
     airflow(value){showAir=realistic?value:true;update();},
-    data(state,result,range,traces){s=state;r=result;span=range;paths=traces;update();},
+    data(state,result,range,traces){s=state;r=result;span=range;paths=traces;
+      ({depth:D,height:H,width:Z}=r.layout.chassis);
+      update();},
     layer(value){layer=value;update();},paused(value){paused=value;update();},reset,resizeZoom
   };
 }

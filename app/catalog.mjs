@@ -8,6 +8,7 @@ function fan(brand,name,size,thickness,minRpm,rpm,cfm,pressure,source,reverse=fa
 }
 
 export const catalog = Object.freeze({
+  corsairStock:fan('Corsair','AirGuide 120 (incluido)',120,25,null,1200,43,1,'https://www.corsair.com/us/en/p/pc-cases/cc-9011200-ww/4000d-airflow-tempered-glass-mid-tower-atx-case-black-cc-9011200-ww'),
   vento:fan('XPG','VENTO 120',120,25,null,1200,45.3,.68,'https://www.xpg.com/us/xpg/671?tab=spec'),
   ventoArgb:fan('XPG','VENTO 120 ARGB PWM',120,25,300,1850,50,1.5,'https://www.xpg.com/es/xpg/pc-component-vento-120-argb-pwm?tab=spec'),
   hurricane120:fan('XPG','HURRICANE 120 ARGB PWM',120,25,600,2000,61.5,1.42,'https://www.xpg.com/en/xpg/pc-component-fan-hurricane-120-argb-pwm?tab=spec'),
@@ -32,19 +33,21 @@ export const catalog = Object.freeze({
 });
 
 const bundledFans = Object.freeze({
+  reduxStock:fan('Noctua','NF-P12 redux-1700 PWM',120,25,450,1700,70.75,2.83,'https://www.noctua.at/en/products/nf-p12-redux-1700-pwm/specifications'),
   se224Stock:fan('ID-Cooling','Original SE-224-XTS',120,25,600,1500,70,2.15,'https://www.idcooling.com/product/detail?id=319'),
   a720Stock:fan('ID-Cooling','Original FROZN A720',140,25,500,1800,98.6,2.26,'https://idcooling.com/product/detail?id=441&name=FROZN+A720+BLACK')
 });
 
 export const defaultCooler='a410dk';
 export const cpuCoolers=Object.freeze({
-  a410dk:{name:'FROZN A410 DK',width:120,depth:98,height:152,towers:1,pipes:4,fans:2,fan:'af125',source:'https://idcooling.com/product/detail?id=445&name=FROZN+A410+DK'},
-  a410:{name:'FROZN A410 BLACK',width:120,depth:73,height:152,towers:1,pipes:4,fans:1,fan:'af125',source:'https://www.idcooling.com/product/detail?id=411'},
-  se224:{name:'SE-224-XTS BLACK',width:120,depth:75,height:151,towers:1,pipes:4,fans:1,fan:'se224Stock',source:'https://www.idcooling.com/product/detail?id=319'},
-  a610:{name:'FROZN A610 BLACK',width:120,depth:92,height:155,towers:1,pipes:6,fans:1,fan:'af125',source:'https://www.idcooling.com/product/detail?id=412'},
-  a620:{name:'FROZN A620 BLACK',width:120,depth:140,height:154,towers:2,pipes:6,fans:2,fan:'af125',source:'https://www.idcooling.com/product/detail?id=410'},
-  a620Argb:{name:'FROZN A620 ARGB',width:120,depth:142,height:154,towers:2,pipes:6,fans:2,fan:'af127',source:'https://www.idcooling.com/product/detail?id=415'},
-  a720:{name:'FROZN A720 BLACK',width:140,depth:153,height:163,towers:2,pipes:7,fans:2,fan:'a720Stock',source:'https://idcooling.com/product/detail?id=441&name=FROZN+A720+BLACK'}
+  noctuaRedux:{brand:'Noctua',sockets:['AM4','AM5','LGA1700','LGA1851'],name:'NH-U12S redux',width:125,depth:71,height:158,towers:1,pipes:4,fans:1,fan:'reduxStock',source:'https://cdn.noctua.at/media/noctua_nh_u12s_redux_infosheet_en_web.pdf'},
+  a410dk:{brand:'ID-Cooling',sockets:['AM4','AM5','LGA1700'],name:'FROZN A410 DK',width:120,depth:98,height:152,towers:1,pipes:4,fans:2,fan:'af125',source:'https://idcooling.com/product/detail?id=445&name=FROZN+A410+DK'},
+  a410:{brand:'ID-Cooling',sockets:['AM4','AM5','LGA1700'],name:'FROZN A410 BLACK',width:120,depth:73,height:152,towers:1,pipes:4,fans:1,fan:'af125',source:'https://www.idcooling.com/product/detail?id=411'},
+  se224:{brand:'ID-Cooling',sockets:['AM4','AM5','LGA1700'],name:'SE-224-XTS BLACK',width:120,depth:75,height:151,towers:1,pipes:4,fans:1,fan:'se224Stock',source:'https://www.idcooling.com/product/detail?id=319'},
+  a610:{brand:'ID-Cooling',sockets:['AM4','AM5','LGA1700'],name:'FROZN A610 BLACK',width:120,depth:92,height:155,towers:1,pipes:6,fans:1,fan:'af125',source:'https://www.idcooling.com/product/detail?id=412'},
+  a620:{brand:'ID-Cooling',sockets:['AM4','AM5','LGA1700'],name:'FROZN A620 BLACK',width:120,depth:140,height:154,towers:2,pipes:6,fans:2,fan:'af125',source:'https://www.idcooling.com/product/detail?id=410'},
+  a620Argb:{brand:'ID-Cooling',sockets:['AM4','AM5','LGA1700'],name:'FROZN A620 ARGB',width:120,depth:142,height:154,towers:2,pipes:6,fans:2,fan:'af127',source:'https://www.idcooling.com/product/detail?id=415'},
+  a720:{brand:'ID-Cooling',sockets:['AM4','AM5','LGA1700'],name:'FROZN A720 BLACK',width:140,depth:153,height:163,towers:2,pipes:7,fans:2,fan:'a720Stock',source:'https://idcooling.com/product/detail?id=441&name=FROZN+A720+BLACK'}
 });
 
 export function getCooler(id) {

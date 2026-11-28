@@ -1,4 +1,4 @@
-import { catalog,getFan,fanFraction,chassis,cpuCoolers,getCooler,defaultCooler } from './catalog.mjs';
+import { catalog,getFan,fanFraction,cpuCoolers,getCooler,defaultCooler } from './catalog.mjs';
 import { slots,mounts,workloadFor,makeFans,fresh,solve,sample,clamp,radiators,radiatorFor } from './model.mjs';
 import { createRenderer } from './render.mjs';
 import { create3D } from './render3d.mjs';
@@ -7,12 +7,13 @@ import { traceFlow } from './flow.mjs';
 import {setupGaming} from './gaming-ui.mjs';
 import {memoryProfile} from './performance.mjs';
 import {gpuProfiles,getGpu} from './gpu-profiles.mjs';
+import {caseFor,cpuFor,memoryFor,supplyFor,coolerOptions,liquidCoolers,componentCatalogs,compatibility} from './hardware.mjs';
 
 const el=id=>document.getElementById(id);
 const storage='tfpc-settings-v1';
 const temp=n=>`${number(n)} °C`;
 const number=(n,decimals=1)=>n.toLocaleString('es-AR',{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
-const limits={hotspotDelta:[0,60],gpuCoreOffset:[-25,25],ramCL:[9,40],ambient:[10,45],psuDepth:[120,180],psuSpeed:[0,100],cpu:[0,250],gpu:[0,450],other:[0,120],cpuSpeed:[0,100],cpuSecondSpeed:[0,100],gpuSpeed:[0,100]};
+const limits={hotspotDelta:[0,60],gpuCoreOffset:[-25,25],ramCL:[9,64],ambient:[10,45],psuDepth:[120,250],psuSpeed:[0,100],cpu:[0,250],gpu:[0,450],other:[0,120],cpuSpeed:[0,100],cpuSecondSpeed:[0,100],gpuSpeed:[0,100]};
 const customLimits={cfm:[0,200],rpm:[100,5000],pressure:[.1,15],speed:[0,100]};
 const isOption=(x,choices)=>choices.includes(x);
 
@@ -21,12 +22,17 @@ function readState() {
   try {
     const raw=JSON.parse(localStorage.getItem(storage));
     if(!raw||typeof raw!=='object') return state;
+    for(const [key,models] of Object.entries(componentCatalogs)){
+      if(Object.hasOwn(models,raw[key]))state[key]=raw[key];
+    }
+    if(Object.hasOwn(liquidCoolers,raw.aioModel))state.aioModel=raw.aioModel;
+    if(Object.hasOwn(componentCatalogs.caseModel,raw.caseModel))state.fans=makeFans('stock',state);
     for(const [key,[min,max]] of Object.entries(limits)){
       if(Number.isFinite(raw[key])) state[key]=clamp(raw[key],min,max);
     }
     if(Object.hasOwn(gpuProfiles,raw.gpuModel)) state.gpuModel=raw.gpuModel;
     state.hotspotDelta=Number.isFinite(raw.hotspotDelta)?state.hotspotDelta:getGpu(state.gpuModel).hotspotDelta;
-    for(const [key,allowed] of Object.entries({ramModules:[1,2,3,4],ramSize:[4,8,16,32],ramSpeed:[2133,2400,2667,2933,3200,3466,3600,3733,3800,4000]})){
+    for(const [key,allowed] of Object.entries({ramModules:[1,2,3,4],ramSize:[4,8,16,32],ramSpeed:[2133,2400,2667,2933,3200,3466,3600,3733,3800,4000,4800,5200,5600,6000,6400]})){
       if(allowed.includes(raw[key])) state[key]=raw[key];
     }
     for(const id of Object.keys(gpuProfiles)){
@@ -39,6 +45,10 @@ function readState() {
     }
     if(isOption(raw.preset,['stock','top','underGpu','bottom','custom'])) state.preset=raw.preset;
     if(isOption(raw.workload,['idle','game','stress','custom'])) state.workload=raw.workload;
+    if(!Object.hasOwn(componentCatalogs.boardModel,raw.boardModel)){
+      const boardEstimate=state.workload==='idle'?9:15;
+      if(Number.isFinite(raw.other))state.other=Math.max(0,state.other-boardEstimate);
+    }
     if(isOption(raw.cpuDir,['rear','front'])) state.cpuDir=raw.cpuDir;
     if(isOption(raw.gpuType,['axial','blower'])) state.gpuType=raw.gpuType;
     state.frontSize=raw.frontSize===140?140:120;
@@ -134,6 +144,9 @@ function syncFans(){
   el('hyp').checked=s.hyp;
   el('hyp-note').hidden=!s.hyp;
   el('case-detail').textContent=scenarioText[s.preset];
+  const enclosure=caseFor(s);
+  el('case-name').textContent=partName(enclosure);
+  el('case-detail').textContent+=` · ${enclosure.height} × ${enclosure.width} × ${enclosure.depth} mm`;
   mounts(s).forEach((mount,i)=>{
     const row=fanRows.children[i];
     row.hidden=!mount.visible;
@@ -215,7 +228,7 @@ el('front-size').addEventListener('change',event=>{
 el('preset').addEventListener('change',event=>{
   s.preset=event.target.value;
   if(s.preset!=='custom') {
-    s.fans=makeFans(s.preset);
+    s.fans=makeFans(s.preset,s);
     s.frontSize=120;
     s.hyp=s.preset==='bottom'||s.preset==='underGpu';
     enableRadiatorFans();
@@ -229,16 +242,6 @@ el('hyp').addEventListener('change',event=>{
 });
 
 const cpuModels=[['cpuFan','cpuSpeed','cpu-fan'],['cpuSecondFan','cpuSecondSpeed','cpu-second-fan']];
-const coolerSelect=el('cpu-cooler');
-for(const [id,cooler] of Object.entries(cpuCoolers)){
-  if(cooler.height<=chassis.maxCpuCoolerHeight) coolerSelect.append(new Option(`ID-Cooling ${cooler.name}`,id));
-}
-coolerSelect.addEventListener('change',()=>{
-  s.cpuCooler=coolerSelect.value;
-  const cooler=getCooler(s.cpuCooler);
-  Object.assign(s,{cpuFan:cooler.fan,cpuSecondFan:cooler.fan,cpuSecond:cooler.fans===2});
-  syncParts();queue();
-});
 function syncCpuModels(){
   const cooler=getCooler(s.cpuCooler);
   for(const [modelKey,speedKey,id] of cpuModels){
@@ -253,18 +256,78 @@ for(const [modelKey,,id] of cpuModels){
   el(id).addEventListener('change',event=>{s[modelKey]=event.target.value;syncCpuModels();queue();});
 }
 
-const gpuSelect=el('gpu-model');
-for(const [id,gpu] of Object.entries(gpuProfiles))gpuSelect.append(new Option(`${gpu.name} · ${gpu.vram} GB`,id));
-gpuSelect.addEventListener('change',()=>{
-  s.gpuTuning[s.gpuModel]={hotspotDelta:s.hotspotDelta,gpuCoreOffset:s.gpuCoreOffset};
-  s.gpuModel=gpuSelect.value;
-  const profile=getGpu(s.gpuModel);
-  const saved=s.gpuTuning[s.gpuModel];
-  s.hotspotDelta=saved?.hotspotDelta??profile.hotspotDelta;
-  s.gpuCoreOffset=saved?.gpuCoreOffset??0;
-  s.gpu=workloadFor(s.workload==='custom'?'game':s.workload,s.gpuModel).gpu;
-  syncParts();queue();
-});
+const partName=model=>`${model.brand} ${model.name}`;
+const gpuModels=Object.fromEntries(Object.entries(gpuProfiles).map(([id,gpu])=>[
+  id,{...gpu,name:`${gpu.name} · ${gpu.vram} GB`}
+]));
+const selectedCooler=()=>s.coolingType==='aio'?s.aioModel:s.cpuCooler;
+const pickerSpecs={
+  case:['caseModel',componentCatalogs.caseModel,model=>`${model.height} × ${model.width} × ${model.depth} mm (alto × ancho × profundidad) · GPU hasta ${model.gpuLength} mm`],
+  board:['boardModel',componentCatalogs.boardModel,model=>`${model.form} · ${model.socket} · ${model.slots} ranuras ${model.memory} · ${model.nvme} M.2 NVMe / ${model.sata} SATA`],
+  cpu:['cpuModel',componentCatalogs.cpuModel,model=>`${model.socket} · límite de referencia ${model.limit} °C`],
+  cooler:[null,coolerOptions,model=>model.coolingType==='aio'?`Refrigeración líquida · radiador ${model.size?`${model.size} mm`:'configurable'} · ${model.thickness} mm de grosor`:
+    `${model.width} × ${model.depth} × ${model.height} mm · ${model.towers===2?'Doble torre':'Una torre'} · ${model.fans} ventilador(es) incluidos`],
+  gpu:['gpuModel',gpuModels,model=>`${model.power} W · ${model.depth} × ${model.width} × ${model.height} mm`],
+  ram:['ramModel',componentCatalogs.ramModel,model=>`${model.type}${model.height?` · altura ${model.height} mm`:''}`],
+  drive:['driveModel',componentCatalogs.driveModel,model=>model.kind==='none'?'Sin unidad seleccionada':`${model.kind} · ${model.length} × ${model.width} × ${model.height} mm`],
+  psu:['psuModel',componentCatalogs.psuModel,model=>`${model.form} · ${model.watts} W · ${model.depth} mm`]
+};
+
+function chooseModel(kind,id){
+  const [key,models]=pickerSpecs[kind];
+  const model=models[id];
+  if(kind==='gpu'){
+    s.gpuTuning[s.gpuModel]={hotspotDelta:s.hotspotDelta,gpuCoreOffset:s.gpuCoreOffset};
+    const saved=s.gpuTuning[id];
+    s.hotspotDelta=saved?.hotspotDelta??model.hotspotDelta;
+    s.gpuCoreOffset=saved?.gpuCoreOffset??0;
+    if(s.workload!=='custom')s.gpu=workloadFor(s.workload,id,s.cpuModel).gpu;
+  }
+  if(key)s[key]=id;
+  if(kind==='case'&&s.preset!=='custom')s.fans=makeFans(s.preset,s);
+  if(kind==='cpu'&&s.workload!=='custom')s.cpu=workloadFor(s.workload,s.gpuModel,id).cpu;
+  if(kind==='psu')s.psuDepth=model.depth;
+  if(kind==='ram'){
+    for(const field of ['ramModules','ramSize','ramSpeed','ramCL'])s[field]=model[field];
+  }
+  if(kind==='cooler'){
+    if(model.coolingType==='aio'){
+      s.coolingType='aio';
+      s.aioModel=id;
+    }else{
+      Object.assign(s,{coolingType:'air',cpuCooler:id,cpuFan:model.fan,cpuSecondFan:model.fan,cpuSecond:model.fans===2});
+    }
+  }
+  if(kind==='cooler'||kind==='case'){
+    const fits=mount=>caseFor(s).mounts.includes(mount)&&(!liquidCoolers[s.aioModel]?.size||radiators[mount].length===liquidCoolers[s.aioModel].size);
+    if(s.coolingType==='aio'&&!fits(s.aioProfile)){
+      s.aioProfile=Object.keys(radiators).find(fits)??s.aioProfile;
+    }
+    enableRadiatorFans();
+  }
+  syncFans();syncParts();queue();
+}
+
+const syncPickers=[];
+for(const [kind,[key,models,describe]] of Object.entries(pickerSpecs)){
+  const brands=el(kind+'-brand'), choices=el(kind+'-model');
+  for(const brand of new Set(Object.values(models).map(model=>model.brand)))brands.append(new Option(brand,brand));
+  brands.addEventListener('change',()=>chooseModel(kind,Object.keys(models).find(id=>models[id].brand===brands.value)));
+  choices.addEventListener('change',()=>chooseModel(kind,choices.value));
+  syncPickers.push(()=>{
+    const id=key?s[key]:selectedCooler();
+    const model=models[id];
+    brands.value=model.brand;
+    choices.replaceChildren(...Object.entries(models).filter(([,item])=>item.brand===model.brand).map(([k,item])=>new Option(item.name,k)));
+    choices.value=id;
+    el(kind+'-spec').textContent=describe(model);
+    const source=el(kind+'-source');
+    if(source){
+      source.hidden=!model.source;
+      if(model.source)source.href=model.source;
+    }
+  });
+}
 const memoryFields={ramModules:'ram-modules',ramSize:'ram-size',ramSpeed:'ram-speed'};
 for(const [key,id] of Object.entries(memoryFields)){
   el(id).addEventListener('change',event=>{s[key]=Number(event.target.value);syncMemory();queue();});
@@ -272,12 +335,12 @@ for(const [key,id] of Object.entries(memoryFields)){
 function syncMemory(){
   for(const [key,id] of Object.entries(memoryFields))el(id).value=s[key];
   const ram=memoryProfile(s);
-  el('ram-summary').textContent=`${ram.total} GB · ${ram.channel} canal · latencia CAS ${number(ram.ns)} ns · ${s.ramSpeed>3200?'frecuencia superior a DDR4-3200 (OC)':'frecuencia configurada'}`;
+  const memory=memoryFor(s);
+  el('ram-summary').textContent=`${ram.total} GB · ${ram.channel} canal · latencia CAS ${number(ram.ns)} ns · ${s.ramSpeed} MT/s ${memory.type}`;
 }
 function syncGpu(){
   const profile=getGpu(s.gpuModel);
-  gpuSelect.value=s.gpuModel;
-  el('gpu-spec').textContent=`${profile.vram} GB · referencia de potencia ${profile.power} W · ${profile.example}`;
+
   el('hotspot-label').textContent=`Diferencia hotspot vs. GPU a ${profile.power} W (°C)`;
   el('gpu-thermal-help').textContent=profile.limitSensor==='hotspot'
     ?'Hotspot estimado a partir de pruebas comparables. Podés ajustar la diferencia y el sesgo del modelo con lecturas propias.'
@@ -298,17 +361,18 @@ el('gpu-cal-reset').addEventListener('click',()=>{
 
 function syncParts(){
   el('workload').value=s.workload;
+  for(const sync of syncPickers)sync();
   const liquid=s.coolingType==='aio';
-  el('cooling-type').value=s.coolingType;
+  const enclosure=caseFor(s);
+  const cooler=getCooler(s.cpuCooler);
+  const current=coolerOptions[selectedCooler()];
+  el('cooling-selected').textContent=partName(current)+' · Cambiá el modelo en Components.';
+  for(const mount of el('aio-profile').options){
+    mount.disabled=!enclosure.mounts.includes(mount.value)||(liquid&&current.size&&radiators[mount.value].length!==current.size);
+  }
   el('aio-profile').value=s.aioProfile;
   el('air-cooler-controls').hidden=liquid;
   el('aio-controls').hidden=!liquid;
-  const cooler=getCooler(s.cpuCooler);
-  const clearance=chassis.maxCpuCoolerHeight-cooler.height;
-  coolerSelect.value=s.cpuCooler;
-  el('cpu-cooler-dim').textContent=`${cooler.width} × ${cooler.depth} × ${cooler.height} mm · ${cooler.towers===2?'Doble torre':'Una torre'} · ${cooler.fans} de fábrica`;
-  el('cpu-cooler-link').href=cooler.source;
-  el('cpu-clearance').textContent=`Altura disponible: ${clearance} mm adicionales hasta el límite de ${chassis.maxCpuCoolerHeight} mm. Las memorias y los clips pueden condicionar el montaje.`;
   el('cpu-second-note').textContent=cooler.towers===2?'El segundo ventilador se dibuja entre las dos torres.':'Los dos ventiladores mueven el aire en el mismo sentido. El segundo va del lado de salida.';
   el('cpu-dir').value=s.cpuDir;
   el('cpu-second').checked=s.cpuSecond;
@@ -322,7 +386,7 @@ function syncParts(){
 }
 el('workload').addEventListener('change',event=>{
   s.workload=event.target.value;
-  if(s.workload!=='custom') Object.assign(s,workloadFor(s.workload,s.gpuModel));
+  if(s.workload!=='custom') Object.assign(s,workloadFor(s.workload,s.gpuModel,s.cpuModel));
   syncParts();queue();
 });
 for(const [key,id] of Object.entries(controls)){
@@ -350,22 +414,12 @@ function enableRadiatorFans() {
     if(s.fans[i].dir==='off')s.fans[i].dir=radiator.edge==='front'?'in':'out';
   }
 }
-function syncCooling() {
-  if(radiatorFor(s)){
-    enableRadiatorFans();
-    customPreset();
-  }
-  syncFans();
-  syncParts();
-  queue();
-}
-el('cooling-type').addEventListener('change',event=>{
-  s.coolingType=event.target.value;
-  syncCooling();
-});
 el('aio-profile').addEventListener('change',event=>{
   s.aioProfile=event.target.value;
-  syncCooling();
+  enableRadiatorFans();
+  customPreset();
+  syncFans();
+  queue();
 });
 el('cpu-second').addEventListener('change',event=>{
   s.cpuSecond=event.target.checked;
@@ -458,12 +512,33 @@ function delta(value,baseline){
 }
 const updateGaming=setupGaming();
 
+function renderCompatibility(result){
+  const checks=compatibility(s,result.radiator);
+  const errors=checks.filter(check=>check.status==='error').length;
+  const warnings=checks.filter(check=>check.status==='notice').length;
+  el('compatibility-summary').textContent=errors?`${errors} incompatibilidad(es)`:warnings?'Las comprobaciones básicas coinciden. Hay detalles de montaje para revisar.':'Las comprobaciones básicas coinciden.';
+  el('thermal-compatibility').hidden=errors===0;
+  el('compatibility-checks').replaceChildren(...checks.map(({status,label,message})=>{
+    const li=document.createElement('li');
+    li.dataset.status=status;
+    const title=document.createElement('strong');
+    title.textContent=label;
+    const detail=document.createElement('span');
+    const marker=status==='ok'?'✓':status==='error'?'×':'!';
+    detail.textContent=`${marker} ${message}`;
+    li.append(title,detail);
+    return li;
+  }));
+}
+
 function update(){
   scheduled=0;
   result=solve(s);
-  const key=JSON.stringify([s.ambient,s.cpu,s.gpu,s.other,s.cpuSpeed,s.gpuSpeed,s.cpuDir,s.gpuType,s.psuOrient,s.psuSpeed,s.psuDepth,s.hddCage,s.hotspotDelta,s.gpuModel,s.gpuCoreOffset]);
+  renderCompatibility(result);
+  el('cpu-metric-title').textContent=partName(result.cpuProfile)+' · paquete';
+  const key=JSON.stringify([s.caseModel,s.boardModel,s.cpuModel,s.ramModel,s.ramModules,s.driveModel,s.psuModel,s.workload,s.ambient,s.cpu,s.gpu,s.other,s.cpuSpeed,s.gpuSpeed,s.cpuDir,s.gpuType,s.psuOrient,s.psuSpeed,s.psuDepth,s.hddCage,s.hotspotDelta,s.gpuModel,s.gpuCoreOffset]);
   if(baseKey!==key){
-    base=solve({...s,hyp:false,frontSize:120,coolingType:'air',cpuCooler:defaultCooler,cpuFan:'af125',cpuSecond:false,fans:makeFans('stock')});
+    base=solve({...s,hyp:false,frontSize:120,coolingType:'air',cpuCooler:defaultCooler,cpuFan:'af125',cpuSecond:false,fans:makeFans('stock',s)});
     baseKey=key;
   }
   const span=20;

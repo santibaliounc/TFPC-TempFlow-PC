@@ -52,3 +52,26 @@ test('AIO fan direction changes heat inside the case and a faster radiator fan l
   assert.ok(intake.air > frontExhaust.air);
   assert.deepEqual(intake.caseFans.filter(fan => fan.onRadiator).map(fan => fan.spec.size), [140, 140]);
 });
+
+test('part compatibility identifies socket, memory and radiator mounting mismatches', async () => {
+  const { compatibility } = await import('../app/hardware.mjs');
+  const { radiatorFor } = await import('../app/model.mjs');
+  const s = {...fresh(), cpuModel:'r7600', coolingType:'aio', aioProfile:'top280'};
+  const errors = () => compatibility(s,radiatorFor(s)).filter(check => check.status==='error').map(check=>check.label);
+  assert.deepEqual(errors(), ['Motherboard y procesador','Memoria','Radiador']);
+  Object.assign(s,{caseModel:'airflow4000',boardModel:'b650mp',ramModel:'fury5'});
+  assert.deepEqual(errors(), []);
+});
+
+test('the selected case and drive change the physical and thermal model', async () => {
+  const { makeFans } = await import('../app/model.mjs');
+  const base = fresh();
+  const larger = {...base,caseModel:'airflow4000'};
+  larger.fans = makeFans('stock',larger);
+  const before = solve(larger);
+  assert.equal(before.layout.chassis.depth,453);
+  assert.notEqual(before.inflow,solve(base).inflow);
+  const withDrive = solve({...larger,driveModel:'pro'});
+  assert.equal(withDrive.layout.driveShape.length,80);
+  assert.ok(withDrive.air > before.air);
+});

@@ -1,6 +1,7 @@
 import {games,gameFps,thermalImpact,memoryProfile,defaultMemory} from './performance.mjs';
 
 import {getGpu,defaultGpu} from './gpu-profiles.mjs';
+import {memoryFor} from './hardware.mjs';
 
 const labels={competitive:'Competitivos',popular:'Populares',aaa:'AAA'};
 const storageKey='tfpc-fps-v1';
@@ -11,6 +12,7 @@ export function setupGaming() {
   const el=id=>document.getElementById(id);
   const group=el('fps-group'), table=el('fps-rows'), title=el('fps-game'), resolution=el('fps-resolution');
   const a=el('fps-before'),b=el('fps-after'),diff=el('fps-delta');
+  let supported=true;
   let saved={}, gpuId=defaultGpu, memory=defaultMemory, hardwareKey='';
   try {
     const raw=JSON.parse(localStorage.getItem(storageKey));
@@ -26,6 +28,12 @@ export function setupGaming() {
 
   function renderTable(){
     table.replaceChildren();
+    if(!supported){
+      const row=table.insertRow(),cell=row.insertCell();
+      cell.colSpan=6;
+      cell.textContent='La tabla estimada está calibrada para Ryzen 7 5700X con DDR4. Podés cargar tus FPS medidos para este armado.';
+      return;
+    }
     for(const game of games){
       if(group.value!=='all'&&game.group!==group.value) continue;
       const {fps1080,fps1440,delta,limitedMemory,limitedVram}=gameFps(game,gpuId,memory);
@@ -53,7 +61,7 @@ export function setupGaming() {
 
   const shortKey=()=>`${title.value}/${resolution.value}`;
   const key=()=>`${hardwareKey}/${shortKey()}`;
-  const legacy=()=>gpuId===defaultGpu&&Object.keys(defaultMemory).every(k=>memory[k]===defaultMemory[k]);
+  const legacy=()=>supported&&gpuId===defaultGpu&&Object.keys(defaultMemory).every(k=>memory[k]===defaultMemory[k]);
   const valid=n=>Number.isFinite(n)&&n>0&&n<=3000;
   function compute(){
     const first=a.valueAsNumber,second=b.valueAsNumber;
@@ -81,12 +89,16 @@ export function setupGaming() {
   a.addEventListener('input',save);
   b.addEventListener('input',save);
   return (current,baseline,settings)=>{
-    const next=[settings.gpuModel,...Object.keys(defaultMemory).map(k=>settings[k])].join('/');
+    const memoryType=memoryFor(settings).type;
+    const calibrated=current.cpuProfile.name==='Ryzen 7 5700X'&&memoryType==='DDR4';
+    const referenceKey=calibrated?[]:[settings.cpuModel,memoryType];
+    const next=[...referenceKey,settings.gpuModel,...Object.keys(defaultMemory).map(k=>settings[k])].join('/');
     if(next!==hardwareKey){
-      hardwareKey=next;gpuId=settings.gpuModel;memory={...settings};
+      supported=calibrated;hardwareKey=next;gpuId=settings.gpuModel;memory={...settings};
       const profile=getGpu(gpuId),{total,channel}=memoryProfile(memory);
-      el('fps-hardware').textContent=`${profile.name} ${profile.vram} GB + Ryzen 7 5700X · ${total} GB DDR4 / ${channel.toLowerCase()} canal · Alta nativa`;
+      el('fps-hardware').textContent=`${profile.name} ${profile.vram} GB + ${current.cpuProfile.name} · ${total} GB ${memoryType} / ${channel.toLowerCase()} canal · Alta nativa`;
       el('fps-gpu-source').href=`https://fpsforecast.com/gpu/${profile.fpsSlug}/`;
+      el('fps-cpu-source').hidden=!supported;
       renderTable();restore();
     }
     const workload=settings.workload;
@@ -96,7 +108,7 @@ export function setupGaming() {
     const status=el('fps-thermal');
     status.dataset.level=currentStatus==='clear'&&baselineStatus==='clear'?'clear':'notice';
     if(workload==='idle'){
-      status.textContent='Elegí la carga Juegos en Componentes para evaluar el efecto térmico en esa carga.';
+      status.textContent='Elegí la carga Juegos en Lecturas estimadas para evaluar el efecto térmico en esa carga.';
     }else if(currentStatus==='clear'&&baselineStatus==='clear'){
       status.textContent='≈ 0 FPS de diferencia atribuible a la refrigeración en esta carga, según el modelo.';
     }else{

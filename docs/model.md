@@ -9,6 +9,12 @@
 
 These estimates are for comparison at the same load and ambient temperature. The model simplifies case geometry, cooler behavior and fan curves. A small estimated temperature change can fall within the model's uncertainty. Compare repeated in-game runs with the same settings to evaluate FPS changes.
 
+## Component profiles
+
+Each case has its own dimensions, fan layout and physical clearance limits. The board footprint and the selected GPU and PSU change airflow resistance. The model adds estimated heat from the board, storage and power supply and locates the drive according to its interface. Component power figures are modeling assumptions and may differ from a specific part's measured draw. The RAM type is checked for compatibility and the 3D view shows an approximate module height.
+
+The compatibility panel uses published dimensions, sockets, radiator sizes and interfaces. It identifies combinations to check in the motherboard CPU support list, kit manufacturer fit guides or component manuals. FPS estimates are only shown with the Ryzen 7 5700X and DDR4 calibration.
+
 ## Sources
 
 - [XPG Valor Mesh specifications](https://webapi3.adata.com/storage/downloadfile/xpg_valor_mesh_datasheet.pdf) and [ID-Cooling FROZN A410 DK](https://idcooling.com/product/detail?id=445&name=FROZN+A410+DK). Other fan and cooler specs are linked in the catalog.

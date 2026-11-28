@@ -21,13 +21,14 @@ The portable page works offline on Windows, macOS and Linux with a current brows
 | Area | Controls and results |
 | --- | --- |
 | Case airflow | Intake and exhaust direction, fan speed, fan model, and front, rear, top and experimental lower positions. Animated airflow and temperature layers in scaled 2D and two rotatable 3D views. |
+| Compatibility | Check CPU socket, DDR generation, board form factor, cooler and radiator mounting, GPU/PSU size and SSD interfaces as you pick parts. |
 | Cooling and heat | Ambient temperature, CPU load, one or two CPU cooler fans, liquid AIO cooling, GPU power and fan speed, PSU orientation and drive cage. Compare the estimated CPU package, GPU core, GPU hotspot and case air with the stock fan layout. |
 | GPU | RX 6700 XT 12 GB, RTX 5050 8 GB, RTX 5060 8 GB, RTX 5060 Ti 8/16 GB and RX 9060 XT 16 GB. Calibrate each model with your own readings. |
 | Gaming | Select DDR4 module count, capacity, transfer rate and CAS latency. Compare estimated average FPS at native 1080p and 1440p high settings. Record real before/after results in the browser. |
 
 ## Model and limits
 
-The reference build is an **XPG Valor Mesh TG** with a **Ryzen 7 5700X**. The case and CPU profiles are fixed. Part dimensions, PSU airflow and shroud restrictions are approximations. The detailed 3D view uses original drawings of the components.
+The reference build is an **XPG Valor Mesh TG** with a **Ryzen 7 5700X**. The component catalog includes multiple cases, motherboards, CPUs, air and liquid coolers, GPUs, RAM kits, SSDs and power supplies. Compatibility checks cover socket, memory, board format, cooler and radiator mounts, GPU and PSU clearance, and drive interface. BIOS, cable routing and exact clearances may need a manual check. FPS estimates currently use the Ryzen 7 5700X and DDR4 reference. Part dimensions, PSU airflow and shroud restrictions are approximations. The detailed 3D view uses original drawings of the components.
 
 Temperatures come from a simplified 2D model. The 3D views project that model, and the app does not read hardware sensors. Radeon profiles include an estimated hotspot. RTX profiles show it after you enter a measured core-to-hotspot difference. FPS values are estimates that depend on the game, scene and settings. Keep the workload and ambient temperature unchanged when comparing cooling layouts.
 

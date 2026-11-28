@@ -1,15 +1,15 @@
-import { chassis,getFan } from './catalog.mjs';
+import { getFan } from './catalog.mjs';
 import { W,H,clamp } from './model.mjs';
 
 import {color,mountPoint,tracePosition} from './flow.mjs';
-import {psu,cage,psuPath} from './interior.mjs';
+import {psu,psuPath} from './interior.mjs';
 
 export function createRenderer(canvas) {
   const ctx=canvas.getContext('2d');
-  const scale=1.04;
+  let scale=1.04, chassis;
   const mm=n=>n*scale;
-  const box={x:103,y:58,w:mm(chassis.depth),h:mm(chassis.height)};
-  const front={x:626,y:box.y,w:mm(chassis.width),h:box.h};
+  const box={x:103,y:58,w:0,h:0};
+  const front={x:626,y:box.y,w:0,h:0};
   const screen=(u,v)=>[box.x+u*box.w,box.y+v*box.h];
   const heat=document.createElement('canvas');
   heat.width=W; heat.height=H;
@@ -78,9 +78,9 @@ export function createRenderer(canvas) {
     text('TRASERA',x,37,'#93a9be',13,'left',700);
     text('FRENTE',x+w,37,'#93a9be',13,'right',700);
     text('VISTA FRONTAL',front.x+front.w/2,37,'#93a9be',13,'center',700);
-    dimension(x,y+h+23,w,'371 mm');
-    dimension(front.x,y+h+23,front.w,'210 mm');
-    dimension(26,y+h,h,'460 mm',true);
+    dimension(x,y+h+23,w,`${chassis.depth} mm`);
+    dimension(front.x,y+h+23,front.w,`${chassis.width} mm`);
+    dimension(26,y+h,h,`${chassis.height} mm`,true);
   }
 
   function frontalFan(mount,active,color,t){
@@ -101,21 +101,22 @@ export function createRenderer(canvas) {
 
   function hardware(t) {
     const [mx,my]=screen(.061,.092);
-    rect(mx,my,mm(243),mm(244),'#123a3988','#376270',5);
+    const {board,driveShape}=r.layout;
+    rect(mx,my,mm(board.width),mm(board.height),'#123a3988','#376270',5);
     for(let i=0;i<11;i++){
       line([[mx+5,my+20+i*19],[mx+28+i*3,my+20+i*19],[mx+49+i*4,my+32+i*19],[mx+72+i*3,my+32+i*19]],'#3d64766c');
     }
-    for(let i=0;i<3;i++) rect(mx+171+i*12,my+17,7,131,'#253448','#516981',2);
+    for(let i=0;i<s.ramModules;i++) rect(mx+mm(169)+i*12,my+17,7,131,'#253448','#516981',2);
     for(let i=0;i<3;i++) rect(mx+12,my+202+i*14,115+i*21,6,'#203842','#45717b',2);
     const {cooler,fans:[main,second],finDepth,center}=r.cpuSetup;
     const [cx,cy]=screen(center,.35);
     if(r.radiator){
-      const {edge,length}=r.radiator;
+      const {edge,physicalLength:length,thickness}=r.radiator;
       const positions=r.caseFans.filter(mount=>mount.onRadiator);
       const center=(positions[0].at+positions.at(-1).at)/2;
       const horizontal=edge==='top';
       const [x,y]=horizontal?screen(center,.07):screen(edge==='front'?.92:.08,center);
-      const [width,height]=horizontal?[mm(length),mm(24)]:[mm(24),mm(length)];
+      const [width,height]=horizontal?[mm(length),mm(thickness)]:[mm(thickness),mm(length)];
       line([[cx,cy],[cx,y],[x,y]],'#8f77b7',3);
       rect(x-width/2,y-height/2,width,height,'#292239','#a990d3',4);
       rect(cx-19,cy-19,38,38,'#292239','#c4abff',8);
@@ -164,12 +165,18 @@ export function createRenderer(canvas) {
       if(s.gpuSpeed>0) arrow(gx-20,gy+9,-1,0,'#f5a58d',20);
     }
     const hotspot=r.hotspot?` · Hotspot ${Math.round(r.hotspot.expected)} °C`:'';
+    if(driveShape){
+      const [dx,dy]=screen(driveShape.x/chassis.depth,driveShape.y/chassis.height);
+      rect(dx,dy,mm(driveShape.length),Math.max(6,mm(driveShape.thickness)),'#27354b','#88c6ba',2);
+      text(driveShape.kind==='NVMe M.2'?'M.2':'SSD SATA',dx+mm(driveShape.length)/2,dy-5,'#bdeae0',10,'center',700);
+    }
     chip(gx+gpuWidth-210,gy-40,206,'GPU',`${Math.round(r.gpu)} °C${hotspot}`,'#ffb594');
 
   }
 
   function lowerHardware(){
     const {layout}=r;
+    const cage=layout.cageShape;
     const [left,cover]=screen(0,layout.shroudV);
     const [,floor]=screen(0,layout.floorV);
     const [,top]=screen(0,layout.top/chassis.height);
@@ -183,7 +190,7 @@ export function createRenderer(canvas) {
     for(let xx=left+9;xx<left+width-5;xx+=6){
       line([[xx,floor-13],[xx,floor-8]],'#7990a45e');
     }
-    text('FUENTE 750 W',left+width/2,top+mm(43),'#d3dfed',14,'center',740);
+    text(`FUENTE ${layout.supply.watts} W`,left+width/2,top+mm(43),'#d3dfed',14,'center',740);
     text(`${layout.depth} × 150 × 86 mm`,left+width/2,top+mm(59),'#9bb0c3',11,'center');
     if(layout.cage){
       const x=left+mm(cage.x),y=floor-mm(cage.height);
@@ -216,7 +223,14 @@ export function createRenderer(canvas) {
   }
 
   const bg=document.createElement('canvas'); bg.width=canvas.width;bg.height=canvas.height;
-  skeleton();bg.getContext('2d').drawImage(canvas,0,0);
+  function resizeCase(next){
+    chassis=next;
+    scale=Math.min(1.04,478/chassis.height,476/chassis.depth,248/chassis.width);
+    Object.assign(box,{w:mm(chassis.depth),h:mm(chassis.height)});
+    Object.assign(front,{w:mm(chassis.width),h:box.h});
+    skeleton();
+    bg.getContext('2d').drawImage(canvas,0,0);
+  }
   function draw(now) {
     if(!r) return;
     const t=now/220;
@@ -293,6 +307,7 @@ export function createRenderer(canvas) {
   return {
     data(state,result,range,traces) {
       s=state;r=result;span=range;paths=traces;
+      if(chassis!==r.layout.chassis)resizeCase(r.layout.chassis);
       hc.clearRect(0,0,W,H);
       for(let i=0;i<W*H;i++){
         if(r.solids[i]) continue;
