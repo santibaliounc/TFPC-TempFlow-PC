@@ -57,14 +57,14 @@ export function createRenderer(canvas) {
     if(vertical) ctx.rotate(-Math.PI/2);
     line([[0,0],[length,0]],'#51657a');
     for(const end of [0,length]) line([[end,-4],[end,4]],'#71869b');
-    rect(length/2-37,-9,74,18,'#0a111b',null,0);
+    rect(length/2-37,-9,74,18,'#091315',null,0);
     text(label,length/2,0,'#adbfd1',13,'center',700);
     ctx.restore();
   }
 
   function skeleton() {
     const {x,y,w,h}=box;
-    rect(0,0,canvas.width,canvas.height,'#0a111b',null,0);
+    rect(0,0,canvas.width,canvas.height,'#091315',null,0);
     for(let xx=20;xx<canvas.width;xx+=18) for(let yy=14;yy<canvas.height;yy+=18) {
       ctx.fillStyle=(xx-20)%90===0&&(yy-14)%90===0?'#264055':'#1a2b3b';
       ctx.fillRect(xx,yy,1,1);
@@ -101,7 +101,7 @@ export function createRenderer(canvas) {
 
   function hardware(t) {
     const [mx,my]=screen(.061,.092);
-    rect(mx,my,mm(243),mm(244),'#12303b88','#376270',5);
+    rect(mx,my,mm(243),mm(244),'#123a3988','#376270',5);
     for(let i=0;i<11;i++){
       line([[mx+5,my+20+i*19],[mx+28+i*3,my+20+i*19],[mx+49+i*4,my+32+i*19],[mx+72+i*3,my+32+i*19]],'#3d64766c');
     }
@@ -109,30 +109,44 @@ export function createRenderer(canvas) {
     for(let i=0;i<3;i++) rect(mx+12,my+202+i*14,115+i*21,6,'#203842','#45717b',2);
     const {cooler,fans:[main,second],finDepth,center}=r.cpuSetup;
     const [cx,cy]=screen(center,.35);
-    const stackHeight=mm(cooler.width);
-    const span=mm(finDepth/cooler.towers);
-    const gap=cooler.towers===2?mm(s.cpuSecond?second.spec.thickness:getFan(cooler.fan).thickness):0;
-    const stack=left=>{
-      rect(left,cy-stackHeight/2,span,stackHeight,'#212739','#9a89d7',5);
-      for(let xx=left+5;xx<left+span-3;xx+=4) line([[xx,cy-stackHeight/2+7],[xx,cy+stackHeight/2-7]],'#65718b');
-    };
-    if(cooler.towers===2){
-      stack(cx-gap/2-span);
-      stack(cx+gap/2);
-    } else stack(cx-span/2);
-    const direction=s.cpuDir==='rear'?-1:1;
-    const outer=mm(finDepth)/2+gap/2;
-    const upstream=cx-direction*(outer+mm(main.spec.thickness)/2);
-    const downstream=cx+direction*outer;
-    const secondX=cooler.towers===2?cx:downstream+direction*mm(second.spec.thickness)/2;
-    fan(upstream,cy,0,main.fraction>0,'#b5a4ff',t*main.fraction,main.spec.size,main.spec.thickness);
-    if(s.cpuSecond) fan(secondX,cy,0,second.fraction>0,'#b5a4ff',t*second.fraction,second.spec.size,second.spec.thickness);
-    if(main.fraction>0||second.fraction>0){
-      const extra=s.cpuSecond&&cooler.towers===1?mm(second.spec.thickness):0;
-      arrow(downstream+direction*(16+extra),cy,direction,0,'#c4b4ff',13);
-      if(s.cpuSecond) arrow(upstream-direction*21,cy,direction,0,'#c4b4ff',13);
+    if(r.radiator){
+      const {edge,length}=r.radiator;
+      const positions=r.caseFans.filter(mount=>mount.onRadiator);
+      const center=(positions[0].at+positions.at(-1).at)/2;
+      const horizontal=edge==='top';
+      const [x,y]=horizontal?screen(center,.07):screen(edge==='front'?.92:.08,center);
+      const [width,height]=horizontal?[mm(length),mm(24)]:[mm(24),mm(length)];
+      line([[cx,cy],[cx,y],[x,y]],'#8f77b7',3);
+      rect(x-width/2,y-height/2,width,height,'#292239','#a990d3',4);
+      rect(cx-19,cy-19,38,38,'#292239','#c4abff',8);
+      text('AIO',cx,cy+4,'#d7c1ff',11,'center',700);
+      chip(cx-54,cy+25,108,'CPU · AIO',`${Math.round(r.cpu)} °C`,'#c4b4ff');
+    } else {
+      const stackHeight=mm(cooler.width);
+      const span=mm(finDepth/cooler.towers);
+      const gap=cooler.towers===2?mm(s.cpuSecond?second.spec.thickness:getFan(cooler.fan).thickness):0;
+      const stack=left=>{
+        rect(left,cy-stackHeight/2,span,stackHeight,'#212739','#9a89d7',5);
+        for(let xx=left+5;xx<left+span-3;xx+=4) line([[xx,cy-stackHeight/2+7],[xx,cy+stackHeight/2-7]],'#65718b');
+      };
+      if(cooler.towers===2){
+        stack(cx-gap/2-span);
+        stack(cx+gap/2);
+      } else stack(cx-span/2);
+      const direction=s.cpuDir==='rear'?-1:1;
+      const outer=mm(finDepth)/2+gap/2;
+      const upstream=cx-direction*(outer+mm(main.spec.thickness)/2);
+      const downstream=cx+direction*outer;
+      const secondX=cooler.towers===2?cx:downstream+direction*mm(second.spec.thickness)/2;
+      fan(upstream,cy,0,main.fraction>0,'#b5a4ff',t*main.fraction,main.spec.size,main.spec.thickness);
+      if(s.cpuSecond) fan(secondX,cy,0,second.fraction>0,'#b5a4ff',t*second.fraction,second.spec.size,second.spec.thickness);
+      if(main.fraction>0||second.fraction>0){
+        const extra=s.cpuSecond&&cooler.towers===1?mm(second.spec.thickness):0;
+        arrow(downstream+direction*(16+extra),cy,direction,0,'#c4b4ff',13);
+        if(s.cpuSecond) arrow(upstream-direction*21,cy,direction,0,'#c4b4ff',13);
+      }
+      chip(cx-74,cy-stackHeight/2-32,148,s.cpuSecond?'CPU · 2 VENT.':'CPU',`${Math.round(r.cpu)} °C`,'#c4b4ff');
     }
-    chip(cx-74,cy-stackHeight/2-32,148,s.cpuSecond?'CPU · 2 VENT.':'CPU',`${Math.round(r.cpu)} °C`,'#c4b4ff');
     const gpuShape=r.gpuShape;
     const [gx,gy]=screen(gpuShape.x/chassis.depth,gpuShape.y/chassis.height);
     const gpuWidth=mm(gpuShape.depth), gpuHeight=mm(gpuShape.height);

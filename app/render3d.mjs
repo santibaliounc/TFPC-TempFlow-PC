@@ -115,15 +115,15 @@ export function create3D(canvas){
     const w=canvas.width,h=canvas.height;
     if(realistic){
       const studio=c.createRadialGradient(w*.48,h*.41,18,w*.48,h*.41,w*.61);
-      studio.addColorStop(0,'#4b5260');studio.addColorStop(.52,'#232a34');studio.addColorStop(1,'#0b1018');
+      studio.addColorStop(0,'#315152');studio.addColorStop(.52,'#212531');studio.addColorStop(1,'#0b1012');
       c.fillStyle=studio;c.fillRect(0,0,w,h);
       const shadow=c.createRadialGradient(w/2,h*.89,35,w/2,h*.89,226*zoom);
       shadow.addColorStop(0,'#07090dd2');shadow.addColorStop(1,'#07090d00');
       c.save();c.translate(0,h*.89*.76);c.scale(1,.24);
       c.fillStyle=shadow;c.fillRect(0,0,w,h*5);c.restore();
     } else{
-      c.fillStyle='#0a111b';c.fillRect(0,0,w,h);
-      c.fillStyle='#182637';
+      c.fillStyle='#091315';c.fillRect(0,0,w,h);
+      c.fillStyle='#233737';
       for(let x=15;x<w;x+=19)for(let y=13;y<h;y+=19)c.fillRect(x,y,1,1);
     }
     const shell=vertices(0,0,0,D,H,Z);
@@ -141,22 +141,37 @@ export function create3D(canvas){
     if(!realistic)solid(faces,xGpu,yGpu,17,gpu.depth,5,gpu.width,['#714c53','#69464f']);
     for(let i=0;i<s.ramModules;i++) solid(faces,175+8*i,81,15,5,137,34,['#2e3457','#4a496e','#3e4368'],'ram');
     const center=cpuSetup.center*D,yCPU=.35*H;
-    const [main,second]=cpuSetup.fans;
-    const size=cpuSetup.cooler.width;
-    const coolerDepth=cpuSetup.cooler.height-33;
-    const double=cpuSetup.cooler.towers===2;
-    const gap=double?(s.cpuSecond?second.spec.thickness:main.spec.thickness):0;
-    const fin=cpuSetup.finDepth/(double?2:1);
-    for(const x of double?[center-fin-gap/2,center+gap/2]:[center-fin/2]){
-      solid(faces,x,yCPU-size/2,28,fin,size,coolerDepth,['#37405a','#44496a','#56587d','#4b4264','#66628a'],'cooler');
+    let cpuRotors=[];
+    if(r.radiator){
+      const {edge,length,size}=r.radiator;
+      const positions=r.caseFans.filter(mount=>mount.onRadiator);
+      const at=(positions[0].at+positions.at(-1).at)/2;
+      const palette=['#2a2336','#3b2e4d','#514266'];
+      const horizontal=edge==='top';
+      const x=horizontal?at*D-length/2:edge==='front'?D-39:15;
+      const y=horizontal?19:at*H-length/2;
+      solid(faces,x,y,(Z-size)/2,horizontal?length:22,horizontal?22:length,size,palette,'cooler');
+      solid(faces,center-23,yCPU-23,23,46,46,29,palette,'motor');
+    } else {
+      const [main,second]=cpuSetup.fans;
+      const size=cpuSetup.cooler.width;
+      const coolerDepth=cpuSetup.cooler.height-33;
+      const double=cpuSetup.cooler.towers===2;
+      const gap=double?(s.cpuSecond?second.spec.thickness:main.spec.thickness):0;
+      const fin=cpuSetup.finDepth/(double?2:1);
+      for(const x of double?[center-fin-gap/2,center+gap/2]:[center-fin/2]){
+        solid(faces,x,yCPU-size/2,28,fin,size,coolerDepth,['#37405a','#44496a','#56587d','#4b4264','#66628a'],'cooler');
+      }
+      const direction=s.cpuDir==='rear'?-1:1;
+      const outer=(cpuSetup.finDepth+gap)/2;
+      const xMain=center-direction*(outer+main.spec.thickness/2);
+      const xSecond=double?center:center+direction*(outer+second.spec.thickness/2);
+      const colors=['#282640','#373450','#514975'];
+      solid(faces,xMain-main.spec.thickness/2,yCPU-size/2,28,main.spec.thickness,size,coolerDepth,colors,'motor');
+      if(s.cpuSecond) solid(faces,xSecond-second.spec.thickness/2,yCPU-size/2,28,second.spec.thickness,size,coolerDepth,colors,'motor');
+      cpuRotors=[[xMain,main]];
+      if(s.cpuSecond)cpuRotors.push([xSecond,second]);
     }
-    const direction=s.cpuDir==='rear'?-1:1;
-    const outer=(cpuSetup.finDepth+gap)/2;
-    const xMain=center-direction*(outer+main.spec.thickness/2);
-    const xSecond=double?center:center+direction*(outer+second.spec.thickness/2);
-    const colors=['#282640','#373450','#514975'];
-    solid(faces,xMain-main.spec.thickness/2,yCPU-size/2,28,main.spec.thickness,size,coolerDepth,colors,'motor');
-    if(s.cpuSecond) solid(faces,xSecond-second.spec.thickness/2,yCPU-size/2,28,second.spec.thickness,size,coolerDepth,colors,'motor');
     if(realistic){
       for(const x of [2,D-9])for(const z of [3,Z-10])solid(faces,x,8,z,7,434,7,[],'rim');
       for(const y of [5,floorHeight-7])for(const z of [3,Z-10])solid(faces,7,y,z,D-14,7,7,[],'rim');
@@ -206,8 +221,19 @@ export function create3D(canvas){
         spark(path,(now*(.0007+Math.abs(r.fanFlow[mount.i])*.00006)+mount.i*.31)%1,accent);
       }
     }
-    rotor([xMain,yCPU,28+coolerDepth/2],'x',main.spec.size,'#c4abff',now*.004*main.fraction,main.spec);
-    if(s.cpuSecond)rotor([xSecond,yCPU,28+coolerDepth/2],'x',second.spec.size,'#c4abff',now*.004*second.fraction,second.spec);
+    if(r.radiator){
+      const {edge}=r.radiator;
+      const positions=r.caseFans.filter(mount=>mount.onRadiator);
+      const at=(positions[0].at+positions.at(-1).at)/2;
+      const end=edge==='top'?[at*D,41,Z/2]:[edge==='front'?D-39:37,at*H,Z/2];
+      for(const offset of [-6,6]){
+        line3([[center+offset,yCPU,53],[center+31+offset,yCPU-17,79],
+          [end[0]+offset,end[1]+24,Z/2],end],'#a68ac7',2.6);
+      }
+    }
+    for(const [x,fan] of cpuRotors){
+      rotor([x,yCPU,28+(cpuSetup.cooler.height-33)/2],'x',fan.spec.size,'#c4abff',now*.004*fan.fraction,fan.spec);
+    }
     for(const at of s.gpuType==='blower'?[.72]:[.25,.74])rotor([xGpu+gpu.depth*at,yGpu+gpu.height,17+gpu.width/2],'y',83,'#f2a28d',now*.004*s.gpuSpeed/100);
     rotor([layout.depth/2,layout.orient==='down'?floorHeight:layout.top,104],'y',psu.fan,'#84b6d5',now*.004*layout.speed/100);
     if(realistic&&panels){

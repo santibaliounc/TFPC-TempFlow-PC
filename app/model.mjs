@@ -23,11 +23,26 @@ export const slots = [
   { name:'Inferior frontal', edge:'bottom', center:308, model:'custom' }
 ];
 
+export const radiators = {
+  top240:{positions:[4,5],edge:'top',size:120,length:240},
+  front240:{positions:[0,1],edge:'front',size:120,length:240},
+  front280:{positions:[0,2],edge:'front',size:140,length:280},
+  front360:{positions:[0,1,2],edge:'front',size:120,length:360},
+  rear120:{positions:[3],edge:'rear',size:120,length:120}
+};
+
+export function radiatorFor(settings) {
+  return settings.coolingType === 'aio' ? radiators[settings.aioProfile] ?? radiators.top240 : null;
+}
+
 export function mounts(s) {
+  const radiator=radiatorFor(s);
+  const frontSize=radiator?.edge==='front'?radiator.size:s.frontSize;
   return slots.map((slot,i)=>{
     const fan=s.fans[i];
-    const front140=slot.edge==='front'&&s.frontSize===140;
-    const allowed=slot.edge==='top'?[120,140]:[front140?140:120];
+    const onRadiator=radiator?.positions.includes(i)??false;
+    const front140=slot.edge==='front'&&frontSize===140;
+    const allowed=onRadiator?[radiator.size]:slot.edge==='top'?[120,140]:[front140?140:120];
     const candidate=Object.hasOwn(catalog,fan.model)?catalog[fan.model]:undefined;
     const spec=candidate&&allowed.includes(candidate.size)?candidate:{
       size:allowed.includes(fan.size)?fan.size:allowed[0],thickness:25,
@@ -35,7 +50,7 @@ export function mounts(s) {
     };
     const axis=slot.edge==='front'||slot.edge==='rear'?chassis.height:chassis.depth;
     const center=front140&&slot.center140?slot.center140:slot.center;
-    return {...slot,...fan,i,allowed,spec,at:center/axis,span:spec.size/(2*axis),
+    return {...slot,...fan,i,allowed,spec,onRadiator,at:center/axis,span:spec.size/(2*axis),
       fraction:fanFraction(spec,fan.speed),
       visible:!(slot.edge==='bottom'&&!s.hyp)&&!(front140&&!slot.center140)};
   });
@@ -83,7 +98,7 @@ export function makeFans(preset) {
 
 export function fresh() {
   return {preset:'stock', hyp:false, frontSize:120, psuDepth:140, psuSpeed:55, psuOrient:'down', hddCage:false, fans:makeFans('stock'), ambient:24, workload:'game',
-    ...workloadFor('game',defaultGpu), ...defaultMemory, gpuModel:defaultGpu,gpuCoreOffset:0,gpuTuning:{},cpuDir:'rear', cpuCooler:defaultCooler, cpuFan:'af125', cpuSecond:true, cpuSecondFan:'af125', cpuSecondSpeed:70, gpuType:'axial',hotspotDelta:getGpu(defaultGpu).hotspotDelta};
+    ...workloadFor('game',defaultGpu), ...defaultMemory, coolingType:'air',aioProfile:'top240',gpuModel:defaultGpu,gpuCoreOffset:0,gpuTuning:{},cpuDir:'rear', cpuCooler:defaultCooler, cpuFan:'af125', cpuSecond:true, cpuSecondFan:'af125', cpuSecondSpeed:70, gpuType:'axial',hotspotDelta:getGpu(defaultGpu).hotspotDelta};
 }
 
 function geometry(s,caseFans,cpu,layout,gpuShape) {
@@ -99,6 +114,7 @@ function geometry(s,caseFans,cpu,layout,gpuShape) {
   const [{strength:primarySpeed},{strength:secondarySpeed}]=cpu.fans;
   const stackHalfWidth=Math.max(.10,cpu.finDepth/(2*chassis.depth));
   const stackHalfHeight=cpu.cooler.width/(2*chassis.height);
+  const radiator=radiatorFor(s);
   const edgeFans={front:[],rear:[],top:[],bottom:[]};
   const resistance={front:.64,rear:.79,top:.68,bottom:.76};
   for(const fan of caseFans) {
@@ -109,7 +125,7 @@ function geometry(s,caseFans,cpu,layout,gpuShape) {
     // Approximate a fan curve from its free-air flow and shutoff pressure.
     const head=17*(fan.spec.pressure/.68)*fan.fraction**2;
     const nominal=fan.spec.cfm*fan.fraction*resistance[fan.edge];
-    edgeFans[fan.edge].push({...fan,g:nominal/(count*head),head:fan.dir==='in'?head:-head});
+    edgeFans[fan.edge].push({...fan,g:nominal*(fan.onRadiator?.62:1)/(count*head),head:fan.dir==='in'?head:-head});
   }
   // Fans in series add pressure across opposite sides of the fin stack.
   const direction = s.cpuDir === 'rear' ? -1 : 1;
@@ -129,7 +145,7 @@ function geometry(s,caseFans,cpu,layout,gpuShape) {
       const overPsu=inLower&&xMm<layout.depth;
       const inCage=layout.cage&&inLower&&xMm>=cage.x&&xMm<cage.x+cage.depth&&v*chassis.height>448-cage.height;
       const lowerResistance=overPsu?.10:inCage?.24:inLower?.76:1;
-      const inCPU = Math.abs(u-cpu.center)<stackHalfWidth && Math.abs(v-.35)<stackHalfHeight;
+      const inCPU = !radiator && Math.abs(u-cpu.center)<stackHalfWidth && Math.abs(v-.35)<stackHalfHeight;
       if(x<W-1&&!solids[i+1]) {
         const downstream = s.cpuDir === 'rear' ? u < cpu.center : u >= cpu.center;
         const cpuHead = inCPU ? direction*(2.8*primarySpeed + (downstream ? 3.0*secondarySpeed**1.3 : 0)) : 0;
@@ -153,8 +169,9 @@ function geometry(s,caseFans,cpu,layout,gpuShape) {
       }
       function border(edge,at,normalX,normalY,leak){
         const fan=edgeFans[edge].find(f=>Math.abs(f.at-at)<=f.span);
+        const obstructed=caseFans.some(mount=>mount.onRadiator&&mount.edge===edge&&Math.abs(mount.at-at)<=mount.span);
         borders[i].push(fan?{g:fan.g,head:fan.head,si:fan.i,normalX,normalY,edge}:
-          {g:leak,head:0,si:-1,normalX,normalY,edge});
+          {g:obstructed?leak*.62:leak,head:0,si:-1,normalX,normalY,edge});
       }
       if(x===W-1) border('front',v,1,0,inLower?.13:.042);
       if(x===0&&!inLower) border('rear',v,-1,0,v<.74?.052:.019);
@@ -179,10 +196,24 @@ function geometry(s,caseFans,cpu,layout,gpuShape) {
     }
     for (let i=0; i<N; i++) power[i] += watts*weights[i]/total;
   }
-  heat(s.cpu,cpu.center+direction*stackHalfWidth*.83,.345,.051,.061);
+  if(radiator){
+    for(const mount of caseFans.filter(fan=>fan.onRadiator)){
+      const exhaust=mount.dir==='out'?mount.fraction:0;
+      const roomHeat=s.cpu*(1-.9*Math.min(1,exhaust/.55))/radiator.positions.length;
+      const [u,v]=radiatorPoint(mount);
+      heat(roomHeat,u,v,.048,.052);
+    }
+  } else {
+    heat(s.cpu,cpu.center+direction*stackHalfWidth*.83,.345,.051,.061);
+  }
   heat(s.gpu*(s.gpuType === 'blower' ? .28+.62*(1-s.gpuSpeed/100) : 1), (gpuShape.x+gpuShape.depth*.42)/chassis.depth,(gpuShape.y-9)/chassis.height,gpuShape.depth/chassis.depth*.22,.069);
   heat(s.other,.27,.49,.17,.17);
   return {links,borders,power,right,down,solids,shroudRow};
+}
+
+export function radiatorPoint(mount) {
+  if(mount.edge==='top')return [mount.at,.075];
+  return [mount.edge==='front'?.925:.075,mount.at];
 }
 
 export function sample(data, u, v) {
@@ -309,17 +340,29 @@ export function solve(s) {
   }
   const ambient=s.ambient;
   const intakeDirection=s.cpuDir==='rear'?1:-1;
-  const cpuAir=ambient+sample(t,cpuSetup.center+intakeDirection*(cpuSetup.halfDepth+.048),.35);
+  let cpuAir=ambient+sample(t,cpuSetup.center+intakeDirection*(cpuSetup.halfDepth+.048),.35);
   const gpuAir=ambient+[.22,.44,.67].reduce((sum,r)=>sum+sample(t,(gpuShape.x+gpuShape.depth*r)/chassis.depth,
     (gpuShape.y+gpuShape.height+12)/chassis.height),0)/3;
   const [{strength:primarySpeed},{strength:secondarySpeed}]=cpuSetup.fans;
   const effectiveSpeed=clamp(primarySpeed+Math.max(0,1-primarySpeed)*.70*secondarySpeed,0,1);
   const cpuResistance=.31+.54*(1-effectiveSpeed)**1.4;
-  const cpu=cpuAir+s.cpu*cpuResistance/(cpuSetup.capacity*(1+.09*secondarySpeed));
+  let cpu=cpuAir+s.cpu*cpuResistance/(cpuSetup.capacity*(1+.09*secondarySpeed));
+  const radiator=radiatorFor(s);
+  if(radiator){
+    const radiatorFans=caseFans.filter(fan=>fan.onRadiator);
+    const flow=radiatorFans.reduce((sum,fan)=>sum+Math.abs(fanFlow[fan.i]),0);
+    const intakeHeat=radiatorFans.reduce((sum,fan)=>{
+      const q=fanFlow[fan.i];
+      return sum+(q<0?-q*sample(t,...radiatorPoint(fan)):0);
+    },0);
+    cpuAir=ambient+(flow>.1?intakeHeat/flow:sample(t,...radiatorPoint(radiatorFans[0])));
+    const coolingArea=radiator.length*radiator.size/(240*120);
+    cpu=cpuAir+s.cpu*(.19+.33/(.65+flow/24)/coolingArea**.55);
+  }
   const gpuRange=estimateGpu(gpuProfile,gpuAir,s.gpu,s.gpuSpeed,s.gpuType,s.hotspotDelta,s.gpuCoreOffset);
   const gpu=gpuRange.general;
   const mainCells=(shroudRow+1)*W;
   const psuFlow=layout.orient==='down'?37*layout.speed/100:outside.psu.out;
-  return { t,vx,vy,hotspot:gpuRange.hotspot,gpuRange,gpuProfile,gpuShape,solids,layout,outside,lowerFront,lowerReturn,lowerFresh,psuFlow,caseFans,cpuSetup,cpu,gpu,cpuAir,gpuAir,ambient,fanFlow,caseIn,caseOut,inflow,outflow,pressure:p.subarray(0,mainCells).reduce((a,b)=>a+b,0)/mainCells,
+  return { t,vx,vy,hotspot:gpuRange.hotspot,gpuRange,gpuProfile,gpuShape,solids,layout,radiator,outside,lowerFront,lowerReturn,lowerFresh,psuFlow,caseFans,cpuSetup,cpu,gpu,cpuAir,gpuAir,ambient,fanFlow,caseIn,caseOut,inflow,outflow,pressure:p.subarray(0,mainCells).reduce((a,b)=>a+b,0)/mainCells,
     air:ambient+t.subarray(0,mainCells).reduce((a,b)=>a+b,0)/mainCells, peak:ambient+Math.max(...t) };
 }

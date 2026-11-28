@@ -34,3 +34,21 @@ test('dual-channel DDR4 changes the CPU-limited Counter-Strike 2 estimate', () =
   const dual = gameFps(cpuBound, 'rtx5060ti16');
   assert.ok(single.fps1080 < dual.fps1080);
 });
+
+test('AIO fan direction changes heat inside the case and a faster radiator fan lowers CPU temperature', () => {
+  const exhaust = fresh();
+  exhaust.coolingType = 'aio';
+  exhaust.fans[4].dir = exhaust.fans[5].dir = 'out';
+  const slow = structuredClone(exhaust);
+  slow.fans[4].speed = slow.fans[5].speed = 20;
+  assert.ok(solve(exhaust).cpu < solve(slow).cpu);
+
+  const front = fresh();
+  front.coolingType = 'aio';
+  front.aioProfile = 'front280';
+  const intake = solve(front);
+  front.fans[0].dir = front.fans[2].dir = 'out';
+  const frontExhaust = solve(front);
+  assert.ok(intake.air > frontExhaust.air);
+  assert.deepEqual(intake.caseFans.filter(fan => fan.onRadiator).map(fan => fan.spec.size), [140, 140]);
+});

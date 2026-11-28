@@ -3,7 +3,7 @@
 | Output | How it is estimated |
 | --- | --- |
 | Case air and flow | A 2D grid models relative circulation and heat mixing. Fan RPM, free-air CFM and maximum static pressure set an approximate installed flow. The PSU and upper chamber have different paths. Fans on the lower cover move internal air. |
-| CPU package | Approximate intake temperature, CPU power and cooler resistance. A second cooler fan acts in series and helps push air through the fins. |
+| CPU package | Approximate intake temperature, CPU power and cooler resistance. A second cooler fan acts in series and helps push air through the fins. With liquid cooling, the model moves CPU heat to the AIO radiator and estimates resistance using its size and the airflow through it. Intake adds heat to the case. Exhaust vents most of the radiator heat outside. The pump operates at a fixed assumed speed. |
 | GPU core and hotspot | Intake temperature, board power and fan speed determine the core estimate. The model starts from a 24 °C GPU inlet and 65% fan reference. Labs inform the central estimate and community reports help characterize variation across boards and setups. |
 | FPS | Per-title estimates at native high settings, limited by GPU performance and the Ryzen 7 5700X ceiling. DDR4 channel count, speed, CAS latency and capacity affect that ceiling or the memory penalty in certain games. |
 

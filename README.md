@@ -12,7 +12,7 @@ TempFlow PC shows how air moves through a desktop case and estimates how fan pla
 
 1. Download the ZIP above and extract it.
 2. Open **`TempFlow-PC.html`** in a current desktop browser.
-3. Pick a fan preset, then change one setting at a time and compare the temperatures and airflow.
+3. Choose your hardware in **Components**, then open **AirFlow & Temps** to change fans or select liquid cooling and compare results.
 
 The portable page works offline on Windows, macOS and Linux with a current browser that supports JavaScript modules and import maps. It needs no installer, account or local server. Your browser may keep settings for the local file. Moving the file or switching browsers may change where those settings are stored.
 
@@ -21,7 +21,7 @@ The portable page works offline on Windows, macOS and Linux with a current brows
 | Area | Controls and results |
 | --- | --- |
 | Case airflow | Intake and exhaust direction, fan speed, fan model, and front, rear, top and experimental lower positions. Animated airflow and temperature layers in scaled 2D and two rotatable 3D views. |
-| Cooling and heat | Ambient temperature, CPU load, one or two CPU cooler fans, GPU power and fan speed, PSU orientation and drive cage. Compare the estimated CPU package, GPU core, GPU hotspot and case air with the stock fan layout. |
+| Cooling and heat | Ambient temperature, CPU load, one or two CPU cooler fans, liquid AIO cooling, GPU power and fan speed, PSU orientation and drive cage. Compare the estimated CPU package, GPU core, GPU hotspot and case air with the stock fan layout. |
 | GPU | RX 6700 XT 12 GB, RTX 5050 8 GB, RTX 5060 8 GB, RTX 5060 Ti 8/16 GB and RX 9060 XT 16 GB. Calibrate each model with your own readings. |
 | Gaming | Select DDR4 module count, capacity, transfer rate and CAS latency. Compare estimated average FPS at native 1080p and 1440p high settings. Record real before/after results in the browser. |
 

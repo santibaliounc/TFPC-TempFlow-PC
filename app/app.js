@@ -1,5 +1,5 @@
 import { catalog,getFan,fanFraction,chassis,cpuCoolers,getCooler,defaultCooler } from './catalog.mjs';
-import { slots,mounts,workloadFor,makeFans,fresh,solve,sample,clamp } from './model.mjs';
+import { slots,mounts,workloadFor,makeFans,fresh,solve,sample,clamp,radiators,radiatorFor } from './model.mjs';
 import { createRenderer } from './render.mjs';
 import { create3D } from './render3d.mjs';
 import { traceFlow } from './flow.mjs';
@@ -45,6 +45,8 @@ function readState() {
     state.hyp=raw.hyp===true;
     state.psuOrient=raw.psuOrient==='up'?'up':'down';
     state.hddCage=raw.hddCage===true;
+    if(raw.coolingType==='aio')state.coolingType='aio';
+    if(Object.hasOwn(radiators,raw.aioProfile))state.aioProfile=raw.aioProfile;
     if(Object.hasOwn(cpuCoolers,raw.cpuCooler)) state.cpuCooler=raw.cpuCooler;
     const cooler=getCooler(state.cpuCooler);
     for(const key of ['cpuFan','cpuSecondFan']){
@@ -124,13 +126,19 @@ function customPreset(){
 
 function syncFans(){
   el('preset').value=s.preset;
-  el('front-size').value=s.frontSize;
+  const radiator=radiatorFor(s);
+  const frontRadiator=radiator?.edge==='front';
+  el('front-size').disabled=frontRadiator;
+  el('front-size').value=frontRadiator?radiator.size:s.frontSize;
+  el('aio-note').textContent=radiator?'Ventiladores del radiador: '+radiator.positions.map(i=>slots[i].name).join(', ')+'.':'';
   el('hyp').checked=s.hyp;
   el('hyp-note').hidden=!s.hyp;
   el('case-detail').textContent=scenarioText[s.preset];
   mounts(s).forEach((mount,i)=>{
     const row=fanRows.children[i];
     row.hidden=!mount.visible;
+    row.classList.toggle('radiator-fan',mount.onRadiator);
+    row.querySelector('strong').textContent=mount.name+(mount.onRadiator?' · AIO':'');
     const fan=s.fans[i];
     row.querySelector('[data-dir]').value=fan.dir;
     const model=row.querySelector('[data-model]');
@@ -206,7 +214,12 @@ el('front-size').addEventListener('change',event=>{
 
 el('preset').addEventListener('change',event=>{
   s.preset=event.target.value;
-  if(s.preset!=='custom') {s.fans=makeFans(s.preset);s.frontSize=120;s.hyp=s.preset==='bottom'||s.preset==='underGpu';}
+  if(s.preset!=='custom') {
+    s.fans=makeFans(s.preset);
+    s.frontSize=120;
+    s.hyp=s.preset==='bottom'||s.preset==='underGpu';
+    enableRadiatorFans();
+  }
   syncFans();queue();
 });
 el('hyp').addEventListener('change',event=>{
@@ -285,6 +298,11 @@ el('gpu-cal-reset').addEventListener('click',()=>{
 
 function syncParts(){
   el('workload').value=s.workload;
+  const liquid=s.coolingType==='aio';
+  el('cooling-type').value=s.coolingType;
+  el('aio-profile').value=s.aioProfile;
+  el('air-cooler-controls').hidden=liquid;
+  el('aio-controls').hidden=!liquid;
   const cooler=getCooler(s.cpuCooler);
   const clearance=chassis.maxCpuCoolerHeight-cooler.height;
   coolerSelect.value=s.cpuCooler;
@@ -325,6 +343,30 @@ for(const [key,id] of Object.entries(controls)){
   });
   input.addEventListener('change',()=>input.value=s[key]??'');
 }
+function enableRadiatorFans() {
+  const radiator=radiatorFor(s);
+  if(!radiator)return;
+  for(const i of radiator.positions){
+    if(s.fans[i].dir==='off')s.fans[i].dir=radiator.edge==='front'?'in':'out';
+  }
+}
+function syncCooling() {
+  if(radiatorFor(s)){
+    enableRadiatorFans();
+    customPreset();
+  }
+  syncFans();
+  syncParts();
+  queue();
+}
+el('cooling-type').addEventListener('change',event=>{
+  s.coolingType=event.target.value;
+  syncCooling();
+});
+el('aio-profile').addEventListener('change',event=>{
+  s.aioProfile=event.target.value;
+  syncCooling();
+});
 el('cpu-second').addEventListener('change',event=>{
   s.cpuSecond=event.target.checked;
   syncParts();
@@ -334,18 +376,38 @@ el('cpu-dir').addEventListener('change',event=>{s.cpuDir=event.target.value;queu
 el('psu-orient').addEventListener('change',event=>{s.psuOrient=event.target.value;queue();});
 el('hdd-cage').addEventListener('change',event=>{s.hddCage=event.target.checked;queue();});
 el('gpu-type').addEventListener('change',event=>{s.gpuType=event.target.value;queue();});
-for(const prop of ['layer','tab']){
-  const buttons=[...document.querySelectorAll(`[data-${prop}]`)];
-  buttons.forEach(button=>{
-    button.setAttribute('aria-pressed',String(button.classList.contains('active')));
-    button.addEventListener('click',()=>{
-      for(const other of buttons){
-        other.classList.toggle('active',other===button);
-        other.setAttribute('aria-pressed',String(other===button));
-        if(prop==='tab')el(other.dataset.tab).hidden=other!==button;
-      }
-      if(prop==='layer'){renderer.layer(button.dataset.layer);renderer3D.layer(button.dataset.layer);}
-    });
+const pages=[...document.querySelectorAll('.page')];
+const navigation=[...document.querySelectorAll('[data-nav]')];
+let currentPage;
+function syncViewVisibility(){
+  renderer.visible(currentPage==='airflow'&&view==='2d');
+  renderer3D.visible(currentPage==='airflow'&&view!=='2d');
+}
+function openPage(){
+  const target=location.hash.slice(1);
+  const next=target==='fps-title'?'airflow':pages.some(page=>page.id===target)?target:'home';
+  pages.forEach(page=>page.hidden=page.id!==next);
+  for(const link of navigation){
+    if(link.dataset.nav===next)link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  if(target==='fps-title')el(target).scrollIntoView();
+  else if(next!==currentPage)window.scrollTo(0,0);
+  currentPage=next;
+  syncViewVisibility();
+}
+window.addEventListener('hashchange',openPage);
+
+const layers=[...document.querySelectorAll('[data-layer]')];
+for(const button of layers){
+  button.setAttribute('aria-pressed',String(button.classList.contains('active')));
+  button.addEventListener('click',()=>{
+    for(const layer of layers){
+      layer.classList.toggle('active',layer===button);
+      layer.setAttribute('aria-pressed',String(layer===button));
+    }
+    renderer.layer(button.dataset.layer);
+    renderer3D.layer(button.dataset.layer);
   });
 }
 for(const button of document.querySelectorAll('[data-view]')){
@@ -358,10 +420,9 @@ for(const button of document.querySelectorAll('[data-view]')){
       other.setAttribute('aria-pressed',String(other===button));
     }
     map.hidden=is3D;orbit.hidden=!is3D;
-    renderer.visible(!is3D);
     renderer3D.style(view);
     renderer3D.airflow(el('real-air').checked);
-    renderer3D.visible(is3D);
+    syncViewVisibility();
     el('real-tools').hidden=!real;
     el('orbit-tools').hidden=!is3D;
     el('view-description').textContent=real?'Montaje ilustrado a escala':is3D?'Vista 3D · proyección del flujo calculado':'Vista lateral y frontal · escala común';
@@ -402,7 +463,7 @@ function update(){
   result=solve(s);
   const key=JSON.stringify([s.ambient,s.cpu,s.gpu,s.other,s.cpuSpeed,s.gpuSpeed,s.cpuDir,s.gpuType,s.psuOrient,s.psuSpeed,s.psuDepth,s.hddCage,s.hotspotDelta,s.gpuModel,s.gpuCoreOffset]);
   if(baseKey!==key){
-    base=solve({...s,hyp:false,frontSize:120,cpuCooler:defaultCooler,cpuFan:'af125',cpuSecond:false,fans:makeFans('stock')});
+    base=solve({...s,hyp:false,frontSize:120,coolingType:'air',cpuCooler:defaultCooler,cpuFan:'af125',cpuSecond:false,fans:makeFans('stock')});
     baseKey=key;
   }
   const span=20;
@@ -410,7 +471,7 @@ function update(){
   el('scale-max').textContent=`${s.ambient+span} °C+`;
   el('ambient-value').textContent=`${s.ambient} °C`;
   setMetric('air',number(result.air),'°C',`${delta(result.air,base.air)} · promedio`);
-  setMetric('cpu',number(result.cpu),'°C',`Aire al cooler ${temp(result.cpuAir)} · ${delta(result.cpu,base.cpu)}`);
+  setMetric('cpu',number(result.cpu),'°C',`Aire al ${result.radiator?'radiador':'cooler'} ${temp(result.cpuAir)} · ${delta(result.cpu,base.cpu)}`);
   const {gpuProfile,hotspot,gpuRange}=result;
   const edgeRange=`Rango orientativo ${Math.round(gpuRange.low)}–${Math.round(gpuRange.high)} °C`;
   el('gpu-metric-title').textContent=`${gpuProfile.name} · general`;
@@ -487,4 +548,4 @@ map.addEventListener('keydown',event=>{
   point=(point??[.5,.5]).map((n,i)=>clamp(n+delta[i],0,1));
   locked=true;showProbe();
 });
-syncFans();syncParts();syncPause();update();
+syncFans();syncParts();syncPause();openPage();update();
