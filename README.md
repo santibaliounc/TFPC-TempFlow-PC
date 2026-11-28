@@ -20,7 +20,7 @@ The portable page works offline on Windows, macOS and Linux with a current brows
 
 | Area | Controls and results |
 | --- | --- |
-| Case airflow | Intake and exhaust direction, fan speed, fan model, and front, rear, top and experimental lower positions. Animated airflow and temperature layers in scaled 2D and two rotatable 3D views. |
+| Case airflow | Intake and exhaust direction, fan speed, fan model, and front, rear, top and experimental lower positions. Compare mesh, sealed panels, side slits and side intake in scaled 2D and two rotatable 3D views. Configure floor grilles, shrouds and PSU obstruction. |
 | Build guide | Choose AM4 or AM5, pick a use profile and compare estimated load against the selected PSU. The power breakdown distinguishes data-sheet figures from model estimates. |
 | Compatibility | Check CPU socket, DDR generation, board form factor, cooler and radiator mounting, GPU/PSU size and SSD interfaces as you pick parts. |
 | Cooling and heat | Ambient temperature, CPU load, one or two CPU cooler fans, liquid AIO cooling, GPU power and fan speed, PSU orientation and drive cage. Compare the estimated CPU package, GPU core, GPU hotspot and case air with the stock fan layout. |

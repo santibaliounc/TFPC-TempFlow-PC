@@ -180,36 +180,49 @@ export function createRenderer(canvas) {
     const [left,cover]=screen(0,layout.shroudV);
     const [,floor]=screen(0,layout.floorV);
     const [,top]=screen(0,layout.top/chassis.height);
-    rect(left,cover,box.w,floor-cover,'#12202c38',null,0);
-    line([[left,cover],[left+box.w,cover]],'#7890a1',2);
-    for(let i=0;i<33;i++){
-      rect(left+6+i*11.4,cover-4,7,8,'#45596b94',null,2);
+    if(layout.paths.lower!=='floor'){
+      rect(left,cover,box.w,floor-cover,'#12202c38',null,0);
+      line([[left,cover],[left+box.w,cover]],'#7890a1',2);
+      if(layout.paths.lower==='shroud'){
+        for(let x=left+6;x<left+box.w-7;x+=11.4)rect(x,cover-4,7,8,'#45596b94',null,2);
+      }
     }
     const width=mm(layout.depth);
-    rect(left+2,top,width-2,mm(psu.height),'#202a38','#697f93',5);
-    for(let xx=left+9;xx<left+width-5;xx+=6){
-      line([[xx,floor-13],[xx,floor-8]],'#7990a45e');
+    if(!layout.paths.secondChamber){
+      rect(left+2,top,width-2,mm(psu.height),'#202a38','#697f93',5);
+      text(`FUENTE ${layout.supply.watts} W`,left+width/2,top+mm(43),'#d3dfed',14,'center',740);
+      text(`${layout.depth} × 150 × 86 mm`,left+width/2,top+mm(59),'#9bb0c3',11,'center');
     }
-    text(`FUENTE ${layout.supply.watts} W`,left+width/2,top+mm(43),'#d3dfed',14,'center',740);
-    text(`${layout.depth} × 150 × 86 mm`,left+width/2,top+mm(59),'#9bb0c3',11,'center');
     if(layout.cage){
       const x=left+mm(cage.x),y=floor-mm(cage.height);
       rect(x,y,mm(cage.depth),mm(cage.height),'#243242','#718598',3);
       for(let j=1;j<=3;j++) line([[x+5,y+j*14],[x+mm(cage.depth)-5,y+j*14]],'#8495a47c');
       text('JAULA HDD',x+mm(cage.depth)/2,floor-10,'#cfdae3',11,'center',700);
     }
-    text('CUBIERTA PERFORADA',left+box.w-31,cover+28,'#9badbc',10,'right',700);
-    const fanY=layout.orient==='up'?top+mm(6):floor-mm(6);
-    line([[left+width/2-mm(60),fanY],[left+width/2+mm(60),fanY]],'#b3c8dc',2);
-    if(layout.orient==='down'){
-      const [px]=screen(layout.depth/(2*chassis.depth),0);
-      line([[px-mm(60),floor+3],[px+mm(60),floor+3]],'#75bfc7',2);
-      text('Filtro de fuente',px,floor+20,'#8cbbc8',11,'center');
+    const lowerLabel={shroud:'CUBIERTA PERFORADA',solid:'CUBIERTA CERRADA',floor:'ENTRADA POR PISO'};
+    text(lowerLabel[layout.paths.lower],left+box.w-24,layout.paths.lower==='floor'?floor-12:cover+25,'#9badbc',10,'right',700);
+    if(layout.paths.secondChamber)text('FUENTE EN SEGUNDA CÁMARA',left+9,floor-12,'#a8bccf',10,'left',700);
+  }
+
+  function frontPanel(){
+    const type=r.layout.paths.front;
+    if(type==='mesh')return;
+    const {x,y,w,h}=front;
+    rect(x+7,y+9,w-14,h-29,'#121d29','#526577',5);
+    line([[x+w*.18,y+33],[x+w*.64,y+11]],'#a5bfd442',2);
+    text('PANEL FRONTAL',x+w/2,y+25,'#cae0ec',11,'center',700);
+    text(type==='slotted'?'Ranuras en los bordes':'Sin entrada directa',x+w/2,y+45,'#9db5c8',12,'center');
+    if(type==='slotted'){
+      for(const edge of [x+10,x+w-14])rect(edge,y+62,4,h-108,'#60d9dfb0',null,2);
+    }
+    if(type==='aquarium'){
+      const [sideX]=screen(.77,.1);
+      text('REJILLA LATERAL',sideX-9,box.y+20,'#77e4dd',10,'right',700);
     }
   }
 
   function psuStream(now){
-    if(r.psuFlow<.05||layer==='heat') return;
+    if(r.layout.paths.secondChamber||r.psuFlow<.05||layer==='heat') return;
     const route=psuPath(r).map(([x,y])=>screen(x/chassis.depth,y/chassis.height));
     line(route,'#94c9eb62',1.75);
     const last=route.at(-1);
@@ -256,6 +269,7 @@ export function createRenderer(canvas) {
     hardware(t);
     ctx.restore();
     psuStream(now);
+    frontPanel();
     for(const mount of r.caseFans){
       if(!mount.visible) continue;
       const [u,v,dx,dy]=mountPoint(mount,r.layout), [px,py]=screen(u,v);
@@ -273,11 +287,14 @@ export function createRenderer(canvas) {
         rect(-mm(thickness)/2,-mm(mount.spec.size)/2,mm(thickness),mm(mount.spec.size),'#0c15265a','#4b5e6f');
         ctx.restore();
       }
-      if(mount.edge==='front') frontalFan(mount,active,c,t);
+      if(mount.edge==='front'&&r.layout.paths.front==='mesh') frontalFan(mount,active,c,t);
       if(active){
         const sense=into?1:-1;
         const arrowOffset=mount.edge==='bottom'?9:23;
-        arrow(px-dx*arrowOffset,py-dy*arrowOffset,dx*sense,dy*sense,c,16);
+        if(mount.edge==='front'&&r.layout.paths.front==='slotted'){
+          line([[px+19,py-20],[px+19,py],[px+5,py]],c,1.6);
+          arrow(px+7,py,dx*sense,0,c,13);
+        }else arrow(px-dx*arrowOffset,py-dy*arrowOffset,dx*sense,dy*sense,c,16);
         const label=mount.edge==='bottom'?Math.abs(flow).toFixed(1).replace('.',','):`${Math.round(Math.abs(flow))}`;
         if(dx) text(label,px-dx*48,py,c,14,'center',700);
         if(!dx) text(label,px+13,py-dy*arrowOffset,c,13,'left',700);

@@ -129,12 +129,12 @@ export function create3D(canvas){
     const shell=vertices(0,0,0,D,H,Z);
     const faces=[];
     const {layout,cpuSetup}=r;
-    const {floor:floorHeight,shroud:shroudHeight,cageShape:cage,driveShape:drive,board}=layout;
+    const {floor:floorHeight,shroud:shroudHeight,paths:air,cageShape:cage,driveShape:drive,board}=layout;
     solid(faces,0,0,0,D,H,3,['#11202f','#122431','#1a2d3c'],'shell');
     solid(faces,0,floorHeight,0,D,4,Z,['#172636','#25364a','#293d4e'],'floor');
     for(const x of [20,D-54])for(const z of [17,Z-50])solid(faces,x,H-9,z,34,9,33,['#222d3b','#1a2836'],'shell');
     solid(faces,18,52,10,board.width,board.height,5,['#15303a','#234752','#294d56'],'board');
-    solid(faces,0,layout.top,29,layout.depth,psu.height,psu.width,['#202d3b','#303c4b','#263749'],'psu');
+    solid(faces,0,layout.top,air.secondChamber?-psu.width:29,layout.depth,psu.height,psu.width,['#202d3b','#303c4b','#263749'],'psu');
     if(drive)solid(faces,drive.x,drive.y,drive.z,drive.depth,drive.kind==='NVMe M.2'?drive.width:drive.thickness,drive.kind==='NVMe M.2'?drive.thickness:drive.width,['#24463d','#2e5a4d','#406351'],'board');
     if(layout.cage) solid(faces,cage.x,floorHeight-cage.height,54,cage.depth,cage.height,cage.width,['#25384d','#3a5064','#2d4057'],'rim');
     const gpu=r.gpuShape;
@@ -177,10 +177,10 @@ export function create3D(canvas){
     if(realistic){
       for(const x of [2,D-9])for(const z of [3,Z-10])solid(faces,x,8,z,7,H-26,7,[],'rim');
       for(const y of [5,floorHeight-7])for(const z of [3,Z-10])solid(faces,7,y,z,D-14,7,7,[],'rim');
-      solid(faces,0,shroudHeight+1,8,D-14,3,Z-15,[],'floor');
+      if(air.lower!=='floor')solid(faces,0,shroudHeight+1,8,D-14,3,Z-15,[],'floor');
       if(panels){
-        solid(faces,D-5,5,3,5,H-18,Z-6,[],'rim');
-        solid(faces,6,shroudHeight+6,Z-10,D-16,floorHeight-shroudHeight-9,4,[],'shell');
+        if(air.front==='mesh')solid(faces,D-5,5,3,5,H-18,Z-6,[],'rim');
+        if(air.lower!=='floor')solid(faces,6,shroudHeight+6,Z-10,D-16,floorHeight-shroudHeight-9,4,[],'shell');
       }
     }
     faces.sort((a,b)=>a.depth-b.depth).forEach(f=>{
@@ -202,23 +202,40 @@ export function create3D(canvas){
     }
     for(let x=6;x<D-4;x+=12){
       line3([[x,5,15],[x,5,Z-13]],'#7695af39');
-      line3([[x,shroudHeight,3],[x,shroudHeight,Z-13]],'#607f975e');
+      if(air.lower!=='floor')line3([[x,shroudHeight,3],[x,shroudHeight,Z-13]],'#607f975e');
     }
-    for(let y=10;y<H-14;y+=9) line3([[D,y,6],[D,y,Z-6]],'#68809743');
-    line3([[5,shroudHeight,5],[D-3,shroudHeight,5],[D-3,shroudHeight,Z-7],[5,shroudHeight,Z-7],[5,shroudHeight,5]],'#648197b5');
+    if(air.front==='mesh'){
+      for(let y=10;y<H-14;y+=9)line3([[D,y,6],[D,y,Z-6]],'#68809743');
+    }else{
+      const glass=[[D,9,5],[D,H-13,5],[D,H-13,Z-5],[D,9,Z-5]];
+      if(!realistic||panels)face(glass.map(pt=>project(...pt)),'#a7b4cf32','#a7c7d798');
+      if(air.front==='slotted'){
+        for(const z of [6,Z-6])line3([[D+2,37,z],[D+2,H-31,z]],'#6fd4d596',2);
+      }
+    }
+    if(air.front==='aquarium'){
+      const x=D*.77;
+      for(let y=25;y<H*.84;y+=10)line3([[x-54,y,2],[x+54,y,2]],'#6fd4d570');
+    }
+    if(air.lower!=='floor')line3([[5,shroudHeight,5],[D-3,shroudHeight,5],[D-3,shroudHeight,Z-7],[5,shroudHeight,Z-7],[5,shroudHeight,5]],'#648197b5');
     line3([[0,8,Z],[D,8,Z],[D,H-13,Z],[0,H-13,Z],[0,8,Z]],'#5c789647');
     for(const mount of r.caseFans){
       if(!mount.visible||mount.dir==='off')continue;
       const [u,v,dx,dy]=mountPoint(mount,layout);
-      const x=u*D+dx*mount.spec.thickness/2,y=v*H+dy*mount.spec.thickness/2, z=Z/2;
-      const axis=dx?'x':'y';
+      const lateral=mount.edge==='side';
+      const x=u*D+(lateral?0:dx*mount.spec.thickness/2),y=v*H+dy*mount.spec.thickness/2;
+      const z=lateral?mount.spec.thickness/2:Z/2;
+      const axis=lateral?'z':dx?'x':'y';
       const accent=r.fanFlow[mount.i]>=0?'#69e6e7':'#ffb184';
       const q=now*.004*mount.fraction*(mount.spec.reverse?-1:1);
       if(!realistic||!panels||mount.edge!=='front')rotor([x,y,z],axis,mount.spec.size,accent,q,mount.spec);
       if(showAir&&layer!=='heat'&&Math.abs(r.fanFlow[mount.i])>.12){
         const sign=Math.sign(r.fanFlow[mount.i]);
         const n=mount.edge==='bottom'?20:30;
-        const path=[[x-dx*n*sign,y-dy*n*sign,z],[x+dx*n*sign,y+dy*n*sign,z]];
+        let path=[[x-dx*n*sign,y-dy*n*sign,z],[x+dx*n*sign,y+dy*n*sign,z]];
+        if(lateral)path=[[x,y,-n],[x,y,z],[x-24,y,z+n]];
+        if(mount.edge==='front'&&air.front==='slotted')path=[[D+9,y,Z+17],[D+5,y,Z-8],[D-8,y,Z/2],[x-n,y,Z/2]];
+        if(sign<0&&(lateral||mount.edge==='front'&&air.front==='slotted'))path.reverse();
         line3(path,accent+'8c',1.4);
         spark(path,(now*(.0007+Math.abs(r.fanFlow[mount.i])*.00006)+mount.i*.31)%1,accent);
       }
@@ -237,7 +254,7 @@ export function create3D(canvas){
       rotor([x,yCPU,28+(cpuSetup.cooler.height-33)/2],'x',fan.spec.size,'#c4abff',now*.004*fan.fraction,fan.spec);
     }
     for(const at of s.gpuType==='blower'?[.72]:[.25,.74])rotor([xGpu+gpu.depth*at,yGpu+gpu.height,17+gpu.width/2],'y',83,'#f2a28d',now*.004*s.gpuSpeed/100);
-    rotor([layout.depth/2,layout.orient==='down'?floorHeight:layout.top,104],'y',psu.fan,'#84b6d5',now*.004*layout.speed/100);
+    rotor([layout.depth/2,layout.orient==='down'?floorHeight:layout.top,air.secondChamber?-75:104],'y',psu.fan,'#84b6d5',now*.004*layout.speed/100);
     if(realistic&&panels){
       const glass=[[5,9,Z-1],[D-7,9,Z-1],[D-7,shroudHeight+5,Z-1],[5,shroudHeight+5,Z-1]];
       face(glass.map(pt=>project(...pt)),'#adbde013','#a0afc34f');
@@ -270,7 +287,7 @@ export function create3D(canvas){
         c.beginPath();c.arc(x,y,path.long?2.2:1.35,0,Math.PI*2);c.fillStyle=color(temp/span,.94);c.fill();
       });
       if(r.psuFlow>.05){
-        const points=psuPath(r).map(([x,y])=>[x,y,104]);
+        const points=psuPath(r).map(([x,y])=>[x,y,air.secondChamber?-75:104]);
         line3(points,'#93cff6a3',1.9);
         const phase=(now*(.0003+r.psuFlow*.00004))%1;
         spark(points,phase,phase>.68?'#ffb184':'#82e8f4');
@@ -281,7 +298,7 @@ export function create3D(canvas){
     label(`CPU  ${Math.round(r.cpu)} °C`,[center,79,151],'#d1bdff');
     const hotspot=r.hotspot?` · Hotspot ${Math.round(r.hotspot.expected)} °C`:'';
     label(`GPU ${Math.round(r.gpu)} °C${hotspot}`,[xGpu+gpu.depth*.5,yGpu-8,153],'#ffbb9e');
-    label('FUENTE', [layout.depth/2,415,183],'#acd5ee');
+    label('FUENTE', [layout.depth/2,H-45,air.secondChamber?-75:183],'#acd5ee');
     }
     if(!realistic)label('FRENTE',[D,32,130],'#a8c5d8');
     c.font='600 13px system-ui';c.textAlign='left';c.fillStyle='#a7bbcf';

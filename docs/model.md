@@ -31,3 +31,16 @@ Use profiles show planning targets for CPU core count, RAM, VRAM and storage. Th
 - [TechSpot RTX 5050 testing](https://www.techspot.com/review/3011-nvidia-geforce-rtx-5050/), [PC Gamer RTX 5050 comparison](https://www.pcgamer.com/hardware/graphics-cards/nvidia-rtx-5050-review-palit-dual-edition/) and [Igor’sLAB RTX 5060 Ti testing](https://www.igorslab.de/en/nvidia-geforce-rtx-5060-ti-16-gb-in-test-economical-consumption-surprisingly-fast-but-not-with-8gb/12/).
 - [ComputerBase RX 6700 XT comparison](https://www.computerbase.de/artikel/grafikkarten/asus-msi-powercolor-sapphire-xfx-radeon-rx-6700-xt-test.75958/seite-2), [HWCooling RX 9060 XT testing](https://www.hwcooling.net/en/test-of-the-sapphire-pulse-amd-radeon-rx-9060-xt-16-gb-affordable-and-capable/15/) and [ComputerBase RX 9060 XT discussion](https://www.computerbase.de/forum/threads/temperaturen-der-sapphire-pulse-rx-9060-xt-16-gb.2253801/). More sources are linked per GPU in the application.
 - [TechSpot DDR4 scaling on Ryzen 5000](https://www.techspot.com/article/2140-ryzen-5000-memory-performance/) and [FPSForecast Ryzen 7 5700X references](https://fpsforecast.com/cpu/ryzen-7-5700x/). The FPS section links its selected GPU reference.
+
+
+## Vent and panel modeling
+
+The solver keeps a pressure and heat grid, and adds a pair of pressure and mixing nodes for the upper and lower front plenum in the slotted-panel configuration. Panel loss grows with flow squared and scales with free area. Fan curves use shutoff pressure and free-air flow at the configured speed. The solver combines the fan pressure gain and the losses of the mounting path, then iterates flows to balance mass. The resulting flow drives advective heat mixing. A radiator's heat routing responds to the solved exhaust flow.
+
+- Mesh admits air across the front through a distributed loss. A sealed panel removes that connection.
+- Side slits feed the plenum before air reaches the front fans; their opening is relative to the generic profile. A dual-glass layout has an independent side grille whose inflow is projected onto the 2D grid.
+- Bottom fans can cross a perforated shroud, be blocked by a solid shroud, or take outdoor air through a floor grille. The cross section over the PSU and drive cage is restricted. Moving the PSU to a separate chamber removes its obstruction and isolates its airflow from the main pressure grid.
+
+The profiles are intended for relative comparisons and do not infer the vent shape, free area, fan P–Q curve or recirculation of a specific case. The 3D viewer illustrates the paths; it shares the same 2D thermal and pressure model. Benchmark tests informed which paths to represent without calibrating the losses numerically.
+
+References: [OpenFOAM porous-baffle pressure](https://doc.openfoam.com/2306/tools/processing/boundary-conditions/rtm/derived/wall/porousBafflePressure/), [OpenFOAM fan jump](https://doc.openfoam.com/2306/tools/processing/boundary-conditions/rtm/derived/coupled/fan/), [SimScale fan curves](https://www.simscale.com/knowledge-base/how-do-i-model-a-fan-curve-in-simscale/), [NIST CONTAM airflow network documentation](https://nvlpubs.nist.gov/nistpubs/Legacy/IR/nistir7251.pdf), and [GamersNexus side-intake case tests](https://gamersnexus.net/hwreviews/3506-lian-li-o1-dynamic-xl-case-review-benchmarks).

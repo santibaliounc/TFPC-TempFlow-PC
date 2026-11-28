@@ -153,6 +153,7 @@ export function compatibility(s,radiator,caseFans){
   if(radiator){
     const supported=enclosure.mounts.includes(s.aioProfile)&&(!cooler.size||radiator.length===cooler.size);
     check(supported,'Radiador',`El gabinete indica soporte de ${radiator.length} mm en ese anclaje.`,'El tamaño o el anclaje elegido no coincide con el gabinete o el AIO.');
+    if(radiator.edge==='front'&&['sealed','aquarium'].includes(s.frontPath))item('notice','Aire al radiador','El frente sellado bloquea el aire exterior para un radiador frontal.');
     if(radiator.edge==='top'&&enclosure.topRamLimit){
       if(memory.height)check(memory.height<=enclosure.topRamLimit,'Radiador superior y RAM',`RAM de ${memory.height} mm. El gabinete admite hasta ${enclosure.topRamLimit} mm con radiador superior.`,`La RAM supera los ${enclosure.topRamLimit} mm disponibles con radiador superior.`);
       else item('notice','Radiador superior y RAM',`Confirmá que los módulos midan ${enclosure.topRamLimit} mm o menos.`);

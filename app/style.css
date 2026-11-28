@@ -177,3 +177,8 @@ main{width:100%;flex:1}
 .use-targets li {background:#10201f;border:1px solid var(--edge);border-radius:6px;padding:4px 8px;font-size:.82rem}
 #use-source {display:inline-block;font-size:.82rem;margin-top:5px}
 @media(max-width:460px){.setup-choices {grid-template-columns:1fr}}
+
+
+#front-opening,#bottom-opening {accent-color:var(--cyan);padding-inline:0}
+#front-opening-value,#bottom-opening-value {color:var(--cyan)}
+#front-path-note,#lower-path-note {margin:3px 0 8px}

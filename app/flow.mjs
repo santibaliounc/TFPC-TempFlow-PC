@@ -1,4 +1,4 @@
-import {sample,clamp} from './model.mjs';
+import {sample,clamp,W} from './model.mjs';
 
 const colors=[[82,208,255],[62,221,183],[246,197,100],[251,129,105]];
 export function color(x,alpha=1){
@@ -11,8 +11,9 @@ export function mountPoint(mount,layout){
   const {edge,at}=mount;
   if(edge==='front') return [1,at,-1,0];
   if(edge==='rear') return [0,at,1,0];
+  if(edge==='side')return [(.5+Math.floor(W*.77))/W,at,-1,0];
   if(edge==='top') return [at,0,0,1];
-  return [at,layout.shroudV,0,-1];
+  return [at,layout.paths.lower==='floor'?layout.floorV:layout.shroudV,0,-1];
 }
 
 export function traceFlow(r){
@@ -25,6 +26,11 @@ export function traceFlow(r){
     for(let j=-density;j<=density;j++){
       const offset=j*mount.span/4;
       starts.push([u+dx*.011+dy*offset,v+dy*.011+dx*offset,true]);
+    }
+  }
+  if(r.layout.paths.front==='aquarium'&&!r.caseFans.some(mount=>mount.edge==='side'&&r.fanFlow[mount.i]>.12)){
+    for(const inlet of r.sideInlets){
+      if(inlet.cfm>.09)starts.push([(.5+Math.floor(W*.77))/W-.011,inlet.v,true]);
     }
   }
   for(let x=1;x<=12;x++) for(let y=1;y<=11;y++){

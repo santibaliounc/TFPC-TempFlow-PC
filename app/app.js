@@ -9,11 +9,13 @@ import {memoryProfile} from './performance.mjs';
 import {gpuProfiles,getGpu} from './gpu-profiles.mjs';
 import {caseFor,cpuFor,memoryFor,supplyFor,coolerOptions,liquidCoolers,componentCatalogs,compatibility,platformDefaults,modelsOnPlatform,buildUses,suitability,powerBudget} from './hardware.mjs';
 
+import {frontProfiles,lowerProfiles} from './air-paths.mjs';
+
 const el=id=>document.getElementById(id);
 const storage='tfpc-settings-v1';
 const temp=n=>`${number(n)} °C`;
 const number=(n,decimals=1)=>n.toLocaleString('es-AR',{minimumFractionDigits:decimals,maximumFractionDigits:decimals});
-const limits={hotspotDelta:[0,60],gpuCoreOffset:[-25,25],ramCL:[9,64],ambient:[10,45],psuDepth:[120,250],psuSpeed:[0,100],cpu:[0,250],gpu:[0,450],other:[0,120],cpuSpeed:[0,100],cpuSecondSpeed:[0,100],gpuSpeed:[0,100]};
+const limits={frontOpening:[5,100],bottomOpening:[5,100],hotspotDelta:[0,60],gpuCoreOffset:[-25,25],ramCL:[9,64],ambient:[10,45],psuDepth:[120,250],psuSpeed:[0,100],cpu:[0,250],gpu:[0,450],other:[0,120],cpuSpeed:[0,100],cpuSecondSpeed:[0,100],gpuSpeed:[0,100]};
 const customLimits={cfm:[0,200],rpm:[100,5000],pressure:[.1,15],speed:[0,100]};
 const isOption=(x,choices)=>choices.includes(x);
 
@@ -22,6 +24,9 @@ function readState() {
   try {
     const raw=JSON.parse(localStorage.getItem(storage));
     if(!raw||typeof raw!=='object') return state;
+    if(Object.hasOwn(frontProfiles,raw.frontPath))state.frontPath=raw.frontPath;
+    if(Object.hasOwn(lowerProfiles,raw.lowerPath))state.lowerPath=raw.lowerPath;
+    state.psuBehind=raw.psuBehind===true;
     if(Object.hasOwn(platformDefaults,raw.buildPlatform)&&Object.hasOwn(buildUses,raw.buildUse)){
       state.buildPlatform=raw.buildPlatform;
       state.buildUse=raw.buildUse;
@@ -136,6 +141,41 @@ function customPreset(){
   s.preset='custom';
   el('case-detail').textContent=scenarioText.custom;
   el('preset').value='custom';
+}
+
+const pathSelectors=[
+  ['frontPath','front-path',frontProfiles],
+  ['lowerPath','lower-path',lowerProfiles]
+];
+for(const [key,id,profiles] of pathSelectors){
+  const select=el(id);
+  select.replaceChildren(...Object.entries(profiles).map(([value,profile])=>new Option(profile.label,value)));
+  select.addEventListener('change',()=>{
+    s[key]=select.value;
+    syncPaths();syncFans();queue();
+  });
+}
+const openingControls=[['frontOpening','front-opening'],['bottomOpening','bottom-opening']];
+for(const [key,id] of openingControls){
+  el(id).addEventListener('input',event=>{
+    s[key]=event.target.valueAsNumber;
+    syncPaths();queue();
+  });
+}
+el('psu-behind').addEventListener('change',event=>{s.psuBehind=event.target.checked;queue();});
+
+function syncPaths(){
+  for(const [key,id,profiles] of pathSelectors){
+    el(id).value=s[key];
+    el(id+'-note').textContent=profiles[s[key]].description;
+  }
+  for(const [key,id] of openingControls){
+    el(id).value=s[key];
+    el(id+'-value').textContent=`${s[key]} %`;
+  }
+  el('front-opening-field').hidden=s.frontPath!=='slotted';
+  el('bottom-opening-field').hidden=s.lowerPath!=='floor';
+  el('psu-behind').checked=s.psuBehind;
 }
 
 function syncFans(){
@@ -617,7 +657,7 @@ function update(){
   const compatible=renderCompatibility(result);
   renderBuildOverview(result,compatible);
   el('cpu-metric-title').textContent=partName(result.cpuProfile)+' · paquete';
-  const key=JSON.stringify([s.caseModel,s.boardModel,s.cpuModel,s.ramModel,s.ramModules,s.driveModel,s.psuModel,s.workload,s.ambient,s.cpu,s.gpu,s.other,s.cpuSpeed,s.gpuSpeed,s.cpuDir,s.gpuType,s.psuOrient,s.psuSpeed,s.psuDepth,s.hddCage,s.hotspotDelta,s.gpuModel,s.gpuCoreOffset]);
+  const key=JSON.stringify([s.frontPath,s.lowerPath,s.frontOpening,s.bottomOpening,s.psuBehind,s.caseModel,s.boardModel,s.cpuModel,s.ramModel,s.ramModules,s.driveModel,s.psuModel,s.workload,s.ambient,s.cpu,s.gpu,s.other,s.cpuSpeed,s.gpuSpeed,s.cpuDir,s.gpuType,s.psuOrient,s.psuSpeed,s.psuDepth,s.hddCage,s.hotspotDelta,s.gpuModel,s.gpuCoreOffset]);
   if(baseKey!==key){
     base=solve({...s,hyp:false,frontSize:120,coolingType:'air',cpuCooler:defaultCooler,cpuFan:'af125',cpuSecond:false,fans:makeFans('stock',s)});
     baseKey=key;
@@ -648,18 +688,31 @@ function update(){
   const change=Math.round(renewal-(base.inflow+base.outflow)/2);
   const relative=change ? ` · ${change>0?'+':'−'}${Math.abs(change)} CFM vs. fábrica` : '';
   setMetric('flow',number(renewal,0),'CFM',`Presión ${pressure}${relative}`);
-  el('outside-flow').textContent=`${number(result.outside.front.in)} CFM entran por la malla`;
-  el('lower-flow').textContent=`${number(result.lowerFront)} CFM del frente · ${number(result.lowerReturn)} CFM bajan desde la cámara principal`;
-  const psuLabel=s.psuOrient==='down'?'Filtro inferior → fuente → salida trasera':'Cámara principal → fuente → salida trasera';
+  const {front,side,slits,floor}=result.outside;
+  const {paths}=result.layout;
+  const frontSummary={
+    mesh:`${number(front.in)} CFM por la malla frontal`,
+    sealed:'Frente sellado · 0 CFM por el frente',
+    slotted:`${number(slits.in)} CFM por las ranuras hacia la cámara frontal`,
+    aquarium:`${number(side.in)} CFM por la rejilla lateral · frente sellado`
+  };
+  el('outside-flow').textContent=frontSummary[paths.front];
+  el('lower-flow').textContent=paths.lower==='floor'?`${number(floor.in)} CFM entran del exterior por el piso`:
+    paths.lower==='solid'?'Cubierta cerrada · los ventiladores no toman aire a través de la chapa':
+      `${number(result.lowerFront)} CFM llegan del frente · ${number(result.lowerReturn)} CFM bajan desde la cámara principal`;
+  const psuLabel=paths.secondChamber?'Segunda cámara → fuente → salida trasera':
+    s.psuOrient==='down'?'Filtro inferior → fuente → salida trasera':'Cámara principal → fuente → salida trasera';
   el('psu-flow').textContent=`${psuLabel} · ${number(result.psuFlow)} CFM estimados`;
   for(const mount of result.caseFans){
     const output=fanRows.children[mount.i].querySelector('.mount-flow');
     const q=result.fanFlow[mount.i];
-    output.hidden=mount.edge!=='bottom'||mount.dir==='off';
-    if(output.hidden) continue;
-    const portion=q>.05?Math.round(100*clamp(result.lowerFresh[mount.i]/q,0,1)):0;
-    const source=q>.05?`suben · ${portion} % directo del frente`:q<-.05?'bajan desde la cámara principal':'· flujo casi nulo';
-    output.textContent=`${number(Math.abs(q))} CFM ${source}${mount.center<result.layout.depth?' · sobre la fuente':''}`;
+    output.hidden=!mount.visible||mount.dir==='off';
+    if(output.hidden)continue;
+    const blocked=mount.edge==='front'&&['sealed','aquarium'].includes(paths.front)||mount.edge==='bottom'&&paths.lower==='solid';
+    const source=blocked?' · paso cerrado':q>.05?' · entrada':q<-.05?' · salida':' · flujo casi nulo';
+    const obstruction=mount.edge==='bottom'&&!paths.secondChamber&&mount.center-mount.spec.size/2<result.layout.depth?' · obstrucción por la fuente':'';
+    const outdoor=mount.edge==='bottom'&&q>.05?` · ${Math.round(100*clamp(result.lowerFresh[mount.i]/q,0,1))} % de aire directo del exterior`:'';
+    output.textContent=`${number(Math.abs(q))} CFM${source}${outdoor}${obstruction}`;
   }
   const traces=traceFlow(result);
   renderer.data(s,result,span,traces);
@@ -704,4 +757,4 @@ map.addEventListener('keydown',event=>{
   point=(point??[.5,.5]).map((n,i)=>clamp(n+delta[i],0,1));
   locked=true;showProbe();
 });
-syncFans();syncParts();syncPause();openPage();update();
+syncPaths();syncFans();syncParts();syncPause();openPage();update();

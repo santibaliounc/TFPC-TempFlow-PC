@@ -109,3 +109,34 @@ test('suitability uses the workflow and the selected storage, RAM and GPU', asyn
   s.gpuModel='rtx5060ti16';
   assert.ok(suitability(s).meets);
 });
+
+test('panel profiles route outdoor air through the selected opening and conserve mass', () => {
+  const base = fresh();
+  const run = frontPath => solve({ ...base, frontPath });
+  const mesh = run('mesh'), sealed = run('sealed'), slotted = run('slotted'), aquarium = run('aquarium');
+  assert.ok(mesh.outside.front.in > slotted.outside.slits.in);
+  assert.deepEqual(sealed.outside.front, {in:0,out:0});
+  assert.equal(sealed.fanFlow.slice(0,3).reduce((sum,q)=>sum+Math.abs(q),0),0);
+  assert.ok(slotted.outside.slits.in > 0);
+  assert.ok(solve({...base,frontPath:'slotted',frontOpening:80}).outside.slits.in > slotted.outside.slits.in);
+  assert.equal(aquarium.outside.front.in,0);
+  assert.ok(aquarium.outside.side.in > 0);
+  for(const result of [mesh,sealed,slotted,aquarium]){
+    assert.ok(Math.abs(result.inflow-result.outflow)<.15);
+  }
+});
+
+test('lower fans distinguish a closed shroud, a PSU obstruction and a direct floor opening', async () => {
+  const {makeFans} = await import('../app/model.mjs');
+  const base = {...fresh(),hyp:true,fans:makeFans('bottom')};
+  const closed = solve({...base,lowerPath:'solid'});
+  const perforated = solve(base);
+  const blockedFloor = solve({...base,lowerPath:'floor'});
+  const clearFloor = solve({...base,lowerPath:'floor',psuBehind:true});
+  assert.deepEqual(closed.fanFlow.slice(6,9),[0,0,0]);
+  assert.ok(perforated.fanFlow[6]<perforated.fanFlow[7]);
+  assert.equal(blockedFloor.fanFlow[6],0);
+  assert.ok(clearFloor.fanFlow[6]>0);
+  assert.equal(clearFloor.lowerFresh[6],clearFloor.fanFlow[6]);
+  assert.ok(clearFloor.outside.floor.in>blockedFloor.outside.floor.in);
+});
